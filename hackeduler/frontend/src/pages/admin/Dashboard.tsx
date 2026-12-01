@@ -189,7 +189,7 @@ function BookingList({ title, items, onOpen, empty }: { title: string; items: Ad
       {items.length === 0 ? <Empty title={empty} /> : (
         <ul className="divide-y divide-slate-100">{items.map((b) => (
           <li key={b.id}><button className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-slate-50" onClick={() => onOpen(b.id)}>
-            <div className="min-w-0 flex-1"><div className="truncate font-medium">{b.application_name}</div><div className="truncate text-xs text-slate-500">{b.product_name ? `${b.product_name} · ` : ''}{b.requires_resource ? `${b.resource_display_name} · ${b.engineer_name} · ` : 'No resource · '}{b.start_date ? `${fmt(b.start_date, 'dd MMM')}–${fmt(b.end_date, 'dd MMM')}` : 'date open'}</div></div>
+            <div className="min-w-0 flex-1"><div className="truncate font-medium">{b.application_name}</div><div className="truncate text-xs text-slate-500">{b.product_name ? `${b.product_name} · ` : ''}{b.requires_resource ? `${b.resource_display_name} · ${b.engineer_name} · ` : 'No resource · '}{b.start_date ? `${fmt(b.start_date, 'dd MMM')}–${fmt(b.end_date, 'dd MMM')}` : 'date open'}</div><div className="truncate font-mono text-[11px] text-slate-500" title="Booking ID">{b.id}</div></div>
             <StatusBadge status={b.status} />
           </button></li>
         ))}</ul>

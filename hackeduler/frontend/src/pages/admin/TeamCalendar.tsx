@@ -55,7 +55,7 @@ export default function TeamCalendar({ mode = 'admin' }: { mode?: 'admin' | 'lea
   const dayLabel = (d: Day) => `${d.date}: ${d.entries.length} activities, ${d.leaves.length} on leave${d.holiday ? `, ${d.holiday}` : ''}`
   const dayClass = (d: Day) => d.holiday ? 'bg-amber-50 ring-amber-300' : d.weekend ? 'bg-slate-100 ring-slate-200' : 'bg-white ring-slate-200'
   const open = (date: string) => ({ onClick: () => setPicked(date), onKeyDown: (e: React.KeyboardEvent) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setPicked(date) } } })
-  const entryTitle = (e: Entry) => `${who(e)} (${e.resource_name}) - ${e.application_name} v${e.application_version} - ${e.activity_name} [${statusLabel(e.status)}]`
+  const entryTitle = (e: Entry) => `${who(e)} (${e.resource_name}) - ${e.application_name} v${e.application_version} - ${e.activity_name} [${statusLabel(e.status)}] - Booking ID ${e.booking_id}`
   const leaveBox = (l: LeaveE, date: string) => <span key={l.leave_id + date} className="truncate rounded bg-sky-200 px-1 py-0.5 font-medium text-sky-900" title={`${who(l)} (${l.resource_name}) on leave`}><b>{initials(l.engineer_name, l.resource_name.replace(/^Resource /, 'R'))}</b> leave</span>
   const seg = (on: boolean) => `rounded px-3 py-1 text-sm ${on ? 'bg-blue-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`
   return (
@@ -193,6 +193,7 @@ export default function TeamCalendar({ mode = 'admin' }: { mode?: 'admin' | 'lea
                         className="inline-flex items-center gap-1 font-medium text-blue-700 hover:underline focus-visible:underline">
                         {e.application_name} v{e.application_version}<ExternalLink size={12} aria-hidden="true" /></Link>)}
                     <span>{e.activity_name}</span>
+                    <span className="font-mono text-[11px] break-all text-slate-500" title="Booking ID">{e.booking_id}</span>
                     <span className="text-xs text-slate-500">{fmt(e.start_date)} – {fmt(e.end_date)}</span>
                     <Pill>{statusLabel(e.status)}</Pill>
                   </li>

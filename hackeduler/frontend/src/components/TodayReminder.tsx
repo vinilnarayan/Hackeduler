@@ -41,6 +41,7 @@ export function TodayReminder({ onDone }: { onDone: () => void }) {
         {data.items.map((i) => (
           <li key={i.id} className="rounded-md border border-slate-200 p-3 text-sm">
             <div className="font-semibold">{i.application_name} {i.application_version}</div>
+            <div className="font-mono text-[11px] break-all text-slate-500">Booking ID: {i.id}</div>
             <div className="text-slate-600">{i.activity_name} · {fmt(i.start_date, 'dd MMM')} – {fmt(i.end_date)}</div>
             <div className="text-xs text-slate-500">POC: {i.poc_name} · {i.poc_email}</div>
           </li>
