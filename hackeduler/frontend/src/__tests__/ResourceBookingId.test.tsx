@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn() }))
-vi.mock('../api/client', () => ({ ...api, qs: (o: any) => '', ApiError: class extends Error {}, validationMessage: (e: any) => String(e?.message ?? e) }))
+vi.mock('../api/client', () => ({ ...api, qs: () => '', ApiError: class extends Error {}, validationMessage: (e: any) => String(e?.message ?? e) }))
 vi.mock('../lib/toast', () => ({ useToast: () => vi.fn() }))
 vi.mock('../lib/auth', () => ({ useAuth: () => ({ user: { id: 'u1', full_name: 'Eng', role: 'resource' } }) }))
 
