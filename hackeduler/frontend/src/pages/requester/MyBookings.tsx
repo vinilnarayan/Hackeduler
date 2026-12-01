@@ -45,12 +45,12 @@ export default function MyBookings() {
     <div>
       <PageHeader title="My Bookings" subtitle={user?.product_name ? `Your own requests, or every booking of ${manyProducts ? 'your products' : user.product_name}. Only the person who made a booking can change it.` : 'Your own booking requests.'}
         actions={user?.product_name ? (
-          <div className="flex rounded-md border border-slate-300 bg-white p-0.5" role="tablist" aria-label="Scope">
-            {([['mine', 'My bookings'], ['product', manyProducts ? `${productLabel} bookings` : `${user.product_name} bookings`]] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={scope === k} onClick={() => setScope(k)} className={`rounded px-3 py-1 text-sm ${scope === k ? 'bg-blue-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{l}</button>)}
+          <div className="flex rounded-md border border-slate-300 bg-surface p-0.5" role="tablist" aria-label="Scope">
+            {([['mine', 'My bookings'], ['product', manyProducts ? `${productLabel} bookings` : `${user.product_name} bookings`]] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={scope === k} onClick={() => setScope(k)} className={`rounded px-3 py-1 text-sm ${scope === k ? 'bg-accent text-accent-on' : 'text-slate-600 hover:bg-slate-100'}`}>{l}</button>)}
           </div>) : undefined} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap rounded-md border border-slate-300 bg-white p-0.5" role="tablist">
-          {TABS.map((t) => <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`rounded px-3 py-1 text-sm ${tab === t.key ? 'bg-blue-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{t.label}</button>)}
+        <div className="flex flex-wrap rounded-md border border-slate-300 bg-surface p-0.5" role="tablist">
+          {TABS.map((t) => <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`rounded px-3 py-1 text-sm ${tab === t.key ? 'bg-accent text-accent-on' : 'text-slate-600 hover:bg-slate-100'}`}>{t.label}</button>)}
         </div>
         <label className="relative ml-auto"><span className="sr-only">Search bookings</span><Search className="absolute top-2 left-2 h-4 w-4 text-slate-400" /><input className="input w-64 pl-8" placeholder="Search all columns…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
       </div>
@@ -145,7 +145,7 @@ function BookingDetail({ booking: b, onClose, onChanged }: { booking: Booking; o
           {hist.loading ? <Spinner /> : (
             <ol className="relative space-y-2 border-l border-slate-200 pl-4 text-sm">
               {hist.data?.events.map((e: any, i: number) => (
-                <li key={i}><div className="absolute -left-1.5 mt-1.5 h-3 w-3 rounded-full border-2 border-white bg-blue-600" />
+                <li key={i}><div className="absolute -left-1.5 mt-1.5 h-3 w-3 rounded-full border-2 border-surface bg-accent" />
                   <div className="text-xs text-slate-500">{fmtDateTime(e.at)}</div>
                   <div>{e.type === 'status' ? <>Status → <span className="font-medium">{STATUS_LABELS[e.to_status as BookingStatus] ?? e.to_status}</span></> : e.type === 'change_request' ? <>Requested {e.request_type}{e.proposed_start_date ? ` (start ${fmt(e.proposed_start_date)})` : ''}</> : <>Change request {e.status}</>}</div>
                   {e.note && <div className="text-xs text-slate-600">{e.note}</div>}

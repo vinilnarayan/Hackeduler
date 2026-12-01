@@ -95,12 +95,12 @@ export default function RichEmailEditor({ value, resetKey, onChange, variables =
       <div className="flex flex-wrap items-start gap-1">
         <div className="min-w-0 flex-1">
           <input className="input text-xs" aria-label="Link address" placeholder="Link address, e.g. https://hackeduler.example/bookings" value={url} onChange={(e) => setUrl(e.target.value)} />
-          {urlErr && <p className="mt-1 text-xs text-red-600">{urlErr}</p>}
+          {urlErr && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{urlErr}</p>}
         </div>
         <button type="button" className={btn} onMouseDown={keepFocus} onClick={addLink}>Make link</button>
       </div>
       <div ref={ref} contentEditable suppressContentEditableWarning role="textbox" aria-multiline aria-label={label} data-testid="rich-editor"
-        className="email-editor min-h-72 rounded border border-slate-300 bg-white p-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        className="email-editor keep-light min-h-72 rounded border border-slate-300 bg-white p-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
         onInput={emit}
         onPaste={(e) => { e.preventDefault(); const t = e.clipboardData.getData('text/plain'); exec('insertText', t); emit() }} />
       {variables.length > 0 && <div>

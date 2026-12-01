@@ -137,11 +137,11 @@ function DeactivateDialog({ r, onClose, onDone }: { r: ResourceAdmin; onClose: (
       footer={<><button className="btn-secondary" onClick={onClose}>Cancel</button><button className="btn-danger" disabled={!valid || busy} onClick={submit}>{busy ? 'Saving…' : mode === 'now' ? 'Deactivate now' : 'Schedule deactivation'}</button></>}>
       <div className="space-y-3 text-sm">
         <fieldset className="space-y-2"><legend className="label">When</legend>
-          <label className={`flex cursor-pointer gap-2 rounded-md border p-2 ${mode === 'date' ? 'border-blue-600 bg-blue-50' : 'border-slate-200'}`}>
+          <label className={`flex cursor-pointer gap-2 rounded-md border p-2 ${mode === 'date' ? 'border-accent bg-blue-50' : 'border-slate-200'}`}>
             <input type="radio" name="deact" className="mt-0.5" checked={mode === 'date'} onChange={() => setMode('date')} />
             <span><span className="font-medium">From a specific date</span><span className="block text-xs text-slate-600">Bookable until the day before. From this date it shows as inactive and can't be booked.</span></span>
           </label>
-          <label className={`flex cursor-pointer gap-2 rounded-md border p-2 ${mode === 'now' ? 'border-blue-600 bg-blue-50' : 'border-slate-200'}`}>
+          <label className={`flex cursor-pointer gap-2 rounded-md border p-2 ${mode === 'now' ? 'border-accent bg-blue-50' : 'border-slate-200'}`}>
             <input type="radio" name="deact" className="mt-0.5" checked={mode === 'now'} onChange={() => setMode('now')} />
             <span><span className="font-medium">Immediately (today)</span><span className="block text-xs text-slate-600">Excluded from all new bookings from today.</span></span>
           </label>

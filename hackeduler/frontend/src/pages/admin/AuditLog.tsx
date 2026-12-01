@@ -20,7 +20,7 @@ export default function AuditLog() {
   const s = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => { setPage(0); setF({ ...f, [k]: e.target.value }) }
   return (
     <div>
-      <PageHeader title="Audit Log" subtitle="Append-only record of every booking and administrative action. Entries cannot be edited or deleted (enforced by database triggers)." actions={<Pill className="bg-slate-800 text-white"><Lock className="h-3 w-3" />Immutable</Pill>} />
+      <PageHeader title="Audit Log" subtitle="Append-only record of every booking and administrative action. Entries cannot be edited or deleted (enforced by database triggers)." actions={<Pill className="bg-neutral-800 text-white"><Lock className="h-3 w-3" />Immutable</Pill>} />
       <div className="card mb-3 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-5">
         <input className="input" placeholder="Booking ID (UUID)" aria-label="Booking ID" value={f.booking_id} onChange={s('booking_id')} />
         <input className="input" placeholder="Actor email" aria-label="Actor" value={f.actor} onChange={s('actor')} />

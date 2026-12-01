@@ -12,7 +12,7 @@ from ..db import get_db
 from ..deps import get_current_user, require_admin
 from ..errors import ServiceError, bad_request
 from ..models import SSOProvider, User
-from ..schemas import LoginIn, PasswordChange, ProductRef, UserOut
+from ..schemas import LoginIn, PasswordChange, PreferencesIn, ProductRef, UserOut
 from ..security import (
     create_session_token,
     decode_session_token,
@@ -39,7 +39,7 @@ def user_out(u: User, provider_name: str | None = None) -> UserOut:
                    implementation_id=u.implementation_id,
                    implementation_name=u.implementation.name if u.implementation else None,
                    resource_id=u.resource_id, resource_name=u.resource.display_name if u.resource else None,
-                   is_lead=bool(u.is_lead and u.is_resource))
+                   is_lead=bool(u.is_lead and u.is_resource), ui_style=u.ui_style, ui_mode=u.ui_mode)
 
 
 def set_session_cookies(response: Response, user: User, sso_slug: str | None = None, act: User | None = None) -> str:
@@ -124,7 +124,27 @@ def me(request: Request, user: User = Depends(get_current_user), db: Session = D
                   "expires_at": datetime.fromtimestamp(claims["exp"], tz=timezone.utc).isoformat()}
     return {"user": user_out(user, provider.display_name if provider else None),
             "csrf_token": request.cookies.get(s.csrf_cookie_name), "auth_method": claims.get("amr", "pwd"),
-            "acting_as": acting}
+            "acting_as": acting, "ui_defaults": settings_service.ui_defaults(db)}
+
+
+@router.get("/ui-defaults")
+def ui_defaults(db: Session = Depends(get_db)):
+    """Public: the organisation's default look, so the login page can match it before anyone signs in."""
+    return settings_service.ui_defaults(db)
+
+
+@router.patch("/preferences")
+def update_preferences(body: PreferencesIn, request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Save the signed-in person's own look (style A/B, light/dark/system). Only the fields that are sent change."""
+    if getattr(request.state, "acting_admin", None) is not None:
+        raise ServiceError(403, "forbidden", "Preferences cannot be changed while acting as another user.")
+    sent = body.model_fields_set
+    if "ui_style" in sent:
+        user.ui_style = body.ui_style
+    if "ui_mode" in sent:
+        user.ui_mode = body.ui_mode
+    commit(db)
+    return {"user": user_out(user), "ui_defaults": settings_service.ui_defaults(db)}
 
 
 @router.post("/change-password")

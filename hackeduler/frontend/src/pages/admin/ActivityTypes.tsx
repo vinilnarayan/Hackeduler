@@ -110,7 +110,7 @@ export default function ActivityTypes() {
                   <button type="button" className={phone ? 'btn-secondary px-2 py-0.5' : 'btn-primary px-2 py-0.5'} onClick={() => setPhone(false)}>Desktop</button>
                   <button type="button" className={phone ? 'btn-primary px-2 py-0.5' : 'btn-secondary px-2 py-0.5'} onClick={() => setPhone(true)}>Phone</button></div>
                 {dprev.error ? <div className="text-red-700">{dprev.error}</div> :
-                  <div className="flex justify-center overflow-x-auto rounded bg-slate-200 p-2"><iframe title="Details preview" sandbox="" srcDoc={dprev.html} style={{ width: phone ? 360 : '100%', maxWidth: '100%' }} className="h-80 rounded border border-slate-300 bg-white" /></div>}
+                  <div className="flex justify-center overflow-x-auto rounded bg-slate-200 p-2"><iframe title="Details preview" sandbox="" srcDoc={dprev.html} style={{ width: phone ? 360 : '100%', maxWidth: '100%' }} className="h-80 rounded border border-slate-300 bg-surface" /></div>}
               </div>}
             </>}
           </div>

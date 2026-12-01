@@ -74,7 +74,7 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
         <button className="btn-secondary" onClick={() => setTab('edit')}><Pencil className="h-4 w-4" />Modify</button>
       </>}>
       <div className="mb-3 flex flex-wrap gap-1 border-b border-slate-200" role="tablist">
-        {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${tab === k ? 'border-blue-700 font-medium text-blue-800' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>{l}</button>)}
+        {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${tab === k ? 'border-accent font-medium text-blue-800' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>{l}</button>)}
       </div>
       {tab === 'overview' && (
         <div className="space-y-4">
@@ -277,7 +277,7 @@ function EditBooking({ b, run, onSaved }: { b: AdminBooking; run: ReturnType<typ
                   <input type="checkbox" className="mt-0.5" checked={extras.includes(r.id)}
                     onChange={(e) => setExtras(e.target.checked ? [...extras, r.id] : extras.filter((x) => x !== r.id))} />
                   <span className="flex-1">{r.display_name} – {r.engineer_name}</span>
-                  <span className={`text-xs font-medium ${onBooking ? 'text-blue-700' : !st ? 'text-slate-400' : busy ? 'text-amber-700' : 'text-emerald-700'}`}>{onBooking ? 'On this booking' : !st ? '…' : busy ? 'Busy in these dates' : 'Free'}</span>
+                  <span className={`text-xs font-medium ${onBooking ? 'text-accent-700' : !st ? 'text-slate-400' : busy ? 'text-amber-700' : 'text-emerald-700'}`}>{onBooking ? 'On this booking' : !st ? '…' : busy ? 'Busy in these dates' : 'Free'}</span>
                 </label>
               )
             })}

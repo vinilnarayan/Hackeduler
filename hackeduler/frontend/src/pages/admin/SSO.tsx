@@ -110,7 +110,7 @@ export default function SSOPage() {
         {test && <div className="space-y-3 text-sm">
           <div className={`flex items-center gap-2 rounded p-2 font-medium ${test.result.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'}`}>{test.result.ok ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}{test.result.ok ? 'Configuration looks good' : 'Problems found'}</div>
           <ul className="space-y-1">{test.result.checks.map((c: any, i: number) => (
-            <li key={i} className="flex items-start gap-2">{c.level === 'ok' ? <CheckCircle2 className="mt-0.5 h-4 w-4 text-emerald-600" /> : c.level === 'warning' ? <AlertTriangle className="mt-0.5 h-4 w-4 text-amber-600" /> : <XCircle className="mt-0.5 h-4 w-4 text-red-600" />}
+            <li key={i} className="flex items-start gap-2">{c.level === 'ok' ? <CheckCircle2 className="mt-0.5 h-4 w-4 text-emerald-600 dark:text-emerald-400" /> : c.level === 'warning' ? <AlertTriangle className="mt-0.5 h-4 w-4 text-amber-600 dark:text-amber-400" /> : <XCircle className="mt-0.5 h-4 w-4 text-red-600 dark:text-red-400" />}
               <div><div className="font-medium">{c.name}</div>{c.detail && <div className="text-xs break-all text-slate-600">{c.detail}</div>}</div></li>
           ))}</ul>
           {test.result.metadata?.authorization_endpoint && <div className="rounded bg-slate-50 p-2 font-mono text-[11px] break-all">{Object.entries(test.result.metadata).filter(([, v]) => v).map(([k, v]) => <div key={k}><span className="text-slate-500">{k}:</span> {String(v)}</div>)}</div>}
@@ -162,7 +162,7 @@ function PolicyCard({ s, onSaved }: { s: SSOSettings; onSaved: () => void }) {
       {s.force_local_login_env && <div className="flex items-start gap-2 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900"><AlertTriangle className="h-4 w-4 shrink-0" />The server environment variable <code>HACKEDULER_FORCE_LOCAL_LOGIN=true</code> is set (break-glass): password sign-in is currently allowed for everyone regardless of this setting.</div>}
       <fieldset><legend className="label">Password sign-in</legend>
         <div className="grid gap-2 md:grid-cols-3">{opts.map((o) => (
-          <label key={o.v} className={`flex cursor-pointer gap-2 rounded-md border p-3 text-sm ${mode === o.v ? 'border-blue-600 bg-blue-50' : 'border-slate-200'}`}>
+          <label key={o.v} className={`flex cursor-pointer gap-2 rounded-md border p-3 text-sm ${mode === o.v ? 'border-accent bg-blue-50' : 'border-slate-200'}`}>
             <input type="radio" name="mode" className="mt-0.5" checked={mode === o.v} onChange={() => setMode(o.v)} />
             <span><span className="font-medium">{o.t}</span><span className="block text-xs text-slate-600">{o.d}</span></span>
           </label>

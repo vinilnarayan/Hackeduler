@@ -1,27 +1,132 @@
 @import "tailwindcss";
 
+/* `dark:` follows the app's own colour mode (data-mode on <html>), not only the device setting. */
+@custom-variant dark (&:where([data-mode="dark"], [data-mode="dark"] *));
+
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Surfaces: switched per colour mode below. `bg-white` is deliberately NOT used for panels any more (it stays white). */
+  --color-surface: #ffffff;   /* cards, panels, menus */
+  --color-page: #f8fafc;      /* the page behind the cards */
+  --color-field: #ffffff;     /* text boxes and selects */
 }
 
-@utility btn {
-  @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50;
+/* Theme colours that change with the chosen style (A / B) and mode (light / dark). */
+@theme inline {
+  --color-accent: var(--ac-solid);
+  --color-accent-hover: var(--ac-solid-hover);
+  --color-accent-on: var(--ac-on);
+  --color-accent-50: var(--ac-50);
+  --color-accent-100: var(--ac-100);
+  --color-accent-200: var(--ac-200);
+  --color-accent-300: var(--ac-300);
+  --color-accent-700: var(--ac-700);
+  --color-accent-800: var(--ac-800);
+  --color-nav: var(--nav-bg);
+  --color-nav-line: var(--nav-line);
+  --color-nav-ink: var(--nav-ink);
+  --color-nav-hi: var(--nav-hi);
+  --color-nav-muted: var(--nav-muted);
+  --color-nav-hover: var(--nav-hover);
+  --color-nav-active: var(--nav-active-bg);
+  --color-nav-active-ink: var(--nav-active-ink);
 }
-@utility btn-primary { @apply btn bg-blue-700 text-white hover:bg-blue-800; }
-@utility btn-secondary { @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50; }
-@utility btn-danger { @apply btn bg-red-600 text-white hover:bg-red-700; }
-@utility btn-success { @apply btn bg-emerald-600 text-white hover:bg-emerald-700; }
-@utility btn-warning { @apply btn bg-amber-600 text-white hover:bg-amber-700; }
+
+/* ---------- Style A (sidebar, indigo) · light: the default ---------- */
+:root {
+  --ac-50: #eef2ff; --ac-100: #e0e7ff; --ac-200: #c7d2fe; --ac-300: #a5b4fc; --ac-700: #4338ca; --ac-800: #3730a3;
+  --ac-solid: #4f46e5; --ac-solid-hover: #4338ca; --ac-on: #ffffff;
+  --nav-bg: #ffffff; --nav-line: #e5e8f2; --nav-ink: #475569; --nav-hi: #0f172a; --nav-muted: #94a3b8; --nav-hover: #f1f4fb;
+  --nav-active-bg: #eef2ff; --nav-active-ink: #4338ca;
+  --r-card: 1rem; --r-ctl: 0.65rem; --shadow-card: 0 1px 2px rgb(15 23 42 / .04), 0 8px 24px rgb(15 23 42 / .04);
+  --color-page: #f5f6fb;
+  color-scheme: light;
+}
+
+/* ---------- Style B (top bar, teal) · light ---------- */
+:root[data-style="b"] {
+  --ac-50: #f0fdfa; --ac-100: #ccfbf1; --ac-200: #99f6e4; --ac-300: #5eead4; --ac-700: #0f766e; --ac-800: #115e59;
+  --ac-solid: #0d9488; --ac-solid-hover: #0f766e; --ac-on: #ffffff;
+  --nav-bg: #ffffff; --nav-line: #dde3ec; --nav-ink: #475569; --nav-hi: #0f172a; --nav-muted: #94a3b8; --nav-hover: #f1f5f9;
+  --nav-active-bg: #f0fdfa; --nav-active-ink: #0f766e;
+  --r-card: 0.75rem; --r-ctl: 0.5rem; --shadow-card: none;
+  --color-page: #f1f5f9;
+}
+
+/* ---------- Dark mode (both styles): the slate/tint scales Tailwind utilities use are re-pointed, so every page follows ---------- */
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --color-surface: #121a2c; --color-page: #0b1020; --color-field: #0d1424;
+  --color-slate-50: #0b1020; --color-slate-100: #182238; --color-slate-200: #26324a; --color-slate-300: #33415c;
+  --color-slate-400: #7686a0; --color-slate-500: #94a3b8; --color-slate-600: #a8b5c8; --color-slate-700: #c2cbd9;
+  --color-slate-800: #dde3ec; --color-slate-900: #f1f5f9;
+  --ac-50: #1b1f4a; --ac-100: #232766; --ac-200: #2f3585; --ac-300: #4a52b8; --ac-700: #a5b4fc; --ac-800: #c7d2fe;
+  --ac-solid: #6366f1; --ac-solid-hover: #7577f4; --ac-on: #ffffff;
+  --nav-bg: #0e1526; --nav-line: #1e2a42; --nav-ink: #a8b5c8; --nav-hi: #f1f5f9; --nav-muted: #64748b; --nav-hover: #172036;
+  --nav-active-bg: #1b1f4a; --nav-active-ink: #c7d2fe;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / .3);
+  --color-blue-50: #15233c; --color-blue-100: #192b4c; --color-blue-200: #1e3865; --color-blue-300: #244884;
+  --color-blue-700: #93c5fd; --color-blue-800: #bfdbfe; --color-blue-900: #dbeafe;
+  --color-sky-50: #11263a; --color-sky-100: #10314a; --color-sky-200: #104261; --color-sky-300: #10577e;
+  --color-sky-700: #7dd3fc; --color-sky-800: #bae6fd; --color-sky-900: #e0f2fe;
+  --color-emerald-50: #112830; --color-emerald-100: #113537; --color-emerald-200: #114842; --color-emerald-300: #116050;
+  --color-emerald-700: #6ee7b7; --color-emerald-800: #a7f3d0; --color-emerald-900: #d1fae5;
+  --color-amber-50: #282524; --color-amber-100: #3a3022; --color-amber-200: #55401f; --color-amber-300: #78541a;
+  --color-amber-700: #fcd34d; --color-amber-800: #fde68a; --color-amber-900: #fef3c7;
+  --color-red-50: #271c2a; --color-red-100: #39202c; --color-red-200: #542530; --color-red-300: #752c34;
+  --color-red-700: #fca5a5; --color-red-800: #fecaca; --color-red-900: #fee2e2;
+  --color-violet-50: #1d1f3c; --color-violet-100: #27244c; --color-violet-200: #362c65; --color-violet-300: #483784;
+  --color-violet-700: #c4b5fd; --color-violet-800: #ddd6fe; --color-violet-900: #ede9fe;
+  --color-indigo-50: #19203b; --color-indigo-100: #20264b; --color-indigo-200: #2a2f64; --color-indigo-300: #363b82;
+  --color-indigo-700: #a5b4fc; --color-indigo-800: #c7d2fe; --color-indigo-900: #e0e7ff;
+  --color-teal-50: #112834; --color-teal-100: #12353e; --color-teal-200: #12484d; --color-teal-300: #126060;
+  --color-teal-700: #5eead4; --color-teal-800: #99f6e4; --color-teal-900: #ccfbf1;
+  --color-yellow-50: #272824; --color-yellow-100: #383421; --color-yellow-200: #52461e; --color-yellow-300: #735e19;
+  --color-yellow-700: #fde047; --color-yellow-800: #fef08a; --color-yellow-900: #fef9c3;
+  --color-orange-50: #282125; --color-orange-100: #3b2824; --color-orange-200: #573322; --color-orange-300: #79411f;
+  --color-orange-700: #fdba74; --color-orange-800: #fed7aa; --color-orange-900: #ffedd5;
+  --color-fuchsia-50: #251d3b; --color-fuchsia-100: #35204b; --color-fuchsia-200: #4d2663; --color-fuchsia-300: #6b2d81;
+  --color-fuchsia-700: #f0abfc; --color-fuchsia-800: #f5d0fe; --color-fuchsia-900: #fae8ff;
+  --color-cyan-50: #102838; --color-cyan-100: #0f3446; --color-cyan-200: #0e475b; --color-cyan-300: #0c5f75;
+  --color-cyan-700: #67e8f9; --color-cyan-800: #a5f3fc; --color-cyan-900: #cffafe;
+}
+:root[data-mode="dark"][data-style="b"] {
+  --color-surface: #101827; --color-page: #090e1a; --color-field: #0b1220;
+  --color-slate-50: #090e1a; --color-slate-100: #172033; --color-slate-200: #1d2940; --color-slate-300: #2a3957;
+  --ac-50: #0b2a2a; --ac-100: #0e3a3a; --ac-200: #115252; --ac-300: #0f766e; --ac-700: #5eead4; --ac-800: #99f6e4;
+  --ac-solid: #2dd4bf; --ac-solid-hover: #5eead4; --ac-on: #03221f;
+  --nav-bg: #0a0f1c; --nav-line: #1d2940; --nav-ink: #93a1b8; --nav-hi: #e6edf7; --nav-muted: #64748b; --nav-hover: #131c30;
+  --nav-active-bg: #0b2a2a; --nav-active-ink: #5eead4;
+  --shadow-card: none;
+}
+
+/* Something that must stay light in dark mode, such as the paper an email is edited on: the light colours are put back for what is inside. */
+.keep-light { color-scheme: light; --color-surface: #ffffff; --color-field: #ffffff;
+  --color-slate-50: #f8fafc; --color-slate-100: #f1f5f9; --color-slate-200: #e2e8f0; --color-slate-300: #cbd5e1; --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b; --color-slate-600: #475569; --color-slate-700: #334155; --color-slate-800: #1e293b; --color-slate-900: #0f172a;
+  --ac-700: #4338ca; --ac-50: #eef2ff; background: #fff; color: #0f172a; }
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50;
+  border-radius: var(--r-ctl);
+}
+/* Solid buttons use fixed colours, so they read the same in light and dark mode. */
+@utility btn-primary { @apply btn bg-accent text-accent-on hover:bg-accent-hover; }
+@utility btn-secondary { @apply btn border border-slate-300 bg-surface text-slate-700 hover:bg-slate-50; }
+@utility btn-danger { @apply btn text-white; background-color: #dc2626; &:hover { background-color: #b91c1c; } }
+@utility btn-success { @apply btn text-white; background-color: #059669; &:hover { background-color: #047857; } }
+@utility btn-warning { @apply btn text-white; background-color: #b45309; &:hover { background-color: #92400e; } }
 @utility btn-ghost { @apply btn text-slate-600 hover:bg-slate-100; }
 @utility input {
-  @apply block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm shadow-sm placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none disabled:bg-slate-100;
+  @apply block w-full border border-slate-300 bg-field px-2.5 py-1.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none disabled:bg-slate-100;
+  border-radius: var(--r-ctl);
 }
 @utility label { @apply mb-1 block text-xs font-semibold tracking-wide text-slate-600 uppercase; }
-@utility card { @apply rounded-lg border border-slate-200 bg-white shadow-sm; }
+@utility card { @apply border border-slate-200 bg-surface; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
 @utility th { @apply px-3 py-2 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase; }
 @utility td { @apply px-3 py-2 align-top text-sm; }
 
-/* Visual email editor: show headings, lists, details tables and buttons the way they will look in the email. */
+/* Visual email editor: show headings, lists, details tables and buttons the way they will look in the email (emails are always light). */
 .email-editor h2 { font-size: 1.125rem; font-weight: 600; margin: 0 0 .5rem; color: #0f172a; }
 .email-editor p { margin: 0 0 .75rem; }
 .email-editor ul { margin: 0 0 .75rem; padding-left: 1.4rem; list-style: disc; }

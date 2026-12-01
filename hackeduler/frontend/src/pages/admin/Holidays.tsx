@@ -86,7 +86,7 @@ function MonthGrid({ year, month, byDate, onPick }: { year: number; month: numbe
         {Array.from({ length: n }, (_, i) => {
           const d = iso(new Date(year, month, i + 1)); const h = byDate.get(d); const wk = (lead + i) % 7 >= 5
           return <button key={d} title={h?.name ?? ''} aria-label={`${d}${h ? `: ${h.name}` : ''}`} onClick={() => onPick(d)}
-            className={`rounded py-0.5 ${h ? 'bg-slate-700 font-semibold text-white' : wk ? 'bg-slate-100 text-slate-400' : 'hover:bg-blue-50'}`}>{i + 1}</button>
+            className={`rounded py-0.5 ${h ? 'bg-neutral-700 font-semibold text-white' : wk ? 'bg-slate-100 text-slate-400' : 'hover:bg-blue-50'}`}>{i + 1}</button>
         })}
       </div>
     </div>

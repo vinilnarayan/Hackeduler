@@ -79,6 +79,9 @@ class User(Base):
     resource_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("security_resources.id"))
     # Resource-role users only: a team lead can also open the Team Calendar (read-only)
     is_lead: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Personal look of the app: style 'A' (sidebar) or 'B' (top bar), mode 'light' | 'dark' | 'system'. NULL = use the organisation default.
+    ui_style: Mapped[str | None] = mapped_column(Text)
+    ui_mode: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

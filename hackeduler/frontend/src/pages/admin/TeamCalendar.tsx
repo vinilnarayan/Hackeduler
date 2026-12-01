@@ -53,11 +53,11 @@ export default function TeamCalendar({ mode = 'admin' }: { mode?: 'admin' | 'lea
   const title = isWeek ? weekTitle(stale ? [] : data?.days ?? []) : cur ? monthLabel(cur) : 'Calendar'
   const unit = isWeek ? 'week' : 'month'
   const dayLabel = (d: Day) => `${d.date}: ${d.entries.length} activities, ${d.leaves.length} on leave${d.holiday ? `, ${d.holiday}` : ''}`
-  const dayClass = (d: Day) => d.holiday ? 'bg-amber-50 ring-amber-300' : d.weekend ? 'bg-slate-100 ring-slate-200' : 'bg-white ring-slate-200'
+  const dayClass = (d: Day) => d.holiday ? 'bg-amber-50 ring-amber-300' : d.weekend ? 'bg-slate-100 ring-slate-200' : 'bg-surface ring-slate-200'
   const open = (date: string) => ({ onClick: () => setPicked(date), onKeyDown: (e: React.KeyboardEvent) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setPicked(date) } } })
   const entryTitle = (e: Entry) => `${who(e)} (${e.resource_name}) - ${e.application_name} v${e.application_version} - ${e.activity_name} [${statusLabel(e.status)}] - Booking ID ${e.booking_id}`
   const leaveBox = (l: LeaveE, date: string) => <span key={l.leave_id + date} className="truncate rounded bg-sky-200 px-1 py-0.5 font-medium text-sky-900" title={`${who(l)} (${l.resource_name}) on leave`}><b>{initials(l.engineer_name, l.resource_name.replace(/^Resource /, 'R'))}</b> leave</span>
-  const seg = (on: boolean) => `rounded px-3 py-1 text-sm ${on ? 'bg-blue-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`
+  const seg = (on: boolean) => `rounded px-3 py-1 text-sm ${on ? 'bg-accent text-accent-on' : 'text-slate-600 hover:bg-slate-100'}`
   return (
     <div>
       <PageHeader title="Team Calendar" subtitle="Every engineer's activity, leave and the holidays, by month or by week. Click a day for the details." />
@@ -67,11 +67,11 @@ export default function TeamCalendar({ mode = 'admin' }: { mode?: 'admin' | 'lea
           <button className="btn-secondary" aria-label={`Previous ${unit}`} disabled={!data} onClick={() => step(-1)}><ChevronLeft className="h-4 w-4" /></button>
           <button className="btn-secondary" aria-label={`Next ${unit}`} disabled={!data} onClick={() => step(1)}><ChevronRight className="h-4 w-4" /></button>
           <button className="btn-secondary" onClick={goToday}>Today</button>
-          <div className="flex rounded-md border border-slate-300 bg-white p-0.5" role="group" aria-label="View">
+          <div className="flex rounded-md border border-slate-300 bg-surface p-0.5" role="group" aria-label="View">
             <button aria-pressed={!isWeek} className={seg(!isWeek)} onClick={() => { if (isWeek) { setView('month'); setMonth(data?.days[0]?.date.slice(0, 7)) } }}>Month</button>
             <button aria-pressed={isWeek} className={seg(isWeek)} onClick={() => { if (!isWeek) { setView('week'); setAnchor(month && month !== isoDay(new Date()).slice(0, 7) ? `${month}-01` : isoDay(new Date())) } }}>Week</button>
           </div>
-          <div className="flex rounded-md border border-slate-300 bg-white p-0.5" role="group" aria-label="Layout">
+          <div className="flex rounded-md border border-slate-300 bg-surface p-0.5" role="group" aria-label="Layout">
             <button aria-pressed={layout === 'day'} className={seg(layout === 'day')} onClick={() => setLayout('day')}>By day</button>
             <button aria-pressed={layout === 'resource'} className={seg(layout === 'resource')} onClick={() => setLayout('resource')}>By engineer</button>
           </div>
@@ -97,8 +97,8 @@ export default function TeamCalendar({ mode = 'admin' }: { mode?: 'admin' | 'lea
                 const isToday = d.date === data.today
                 return (
                   <div key={d.date} role="gridcell" tabIndex={0} data-date={d.date} aria-label={dayLabel(d)} {...open(d.date)}
-                    className={`flex min-h-28 cursor-pointer flex-col gap-0.5 rounded-md p-1.5 text-[11px] ring-1 hover:brightness-95 ${dayClass(d)}${d.in_month ? '' : ' opacity-40'}${isToday ? ' outline outline-2 outline-offset-1 outline-blue-600' : ''}`}>
-                    <div className={`text-xs font-semibold ${isToday ? 'text-blue-700' : ''}`}>{Number(d.date.slice(8))}</div>
+                    className={`flex min-h-28 cursor-pointer flex-col gap-0.5 rounded-md p-1.5 text-[11px] ring-1 hover:brightness-95 ${dayClass(d)}${d.in_month ? '' : ' opacity-40'}${isToday ? ' outline outline-2 outline-offset-1 outline-accent' : ''}`}>
+                    <div className={`text-xs font-semibold ${isToday ? 'text-accent-700' : ''}`}>{Number(d.date.slice(8))}</div>
                     {d.holiday && <span className="truncate font-medium text-amber-800" title={d.holiday}>{d.holiday}</span>}
                     {shown.map((e) => (
                       <span key={e.booking_id + e.resource_id} title={entryTitle(e)}
@@ -124,8 +124,8 @@ export default function TeamCalendar({ mode = 'admin' }: { mode?: 'admin' | 'lea
                 const isToday = d.date === data.today
                 return (
                   <div key={d.date} role="gridcell" tabIndex={0} data-date={d.date} aria-label={dayLabel(d)} {...open(d.date)}
-                    className={`flex min-h-96 cursor-pointer flex-col gap-1.5 rounded-md p-2 text-xs ring-1 hover:brightness-95 ${dayClass(d)}${isToday ? ' outline outline-2 outline-offset-1 outline-blue-600' : ''}`}>
-                    <div className="flex items-baseline justify-between"><span className={`text-lg font-bold ${isToday ? 'text-blue-700' : ''}`}>{Number(d.date.slice(8))}</span><span className="text-[11px] font-semibold text-slate-500">{fmt(d.date, 'EEE MMM')}</span></div>
+                    className={`flex min-h-96 cursor-pointer flex-col gap-1.5 rounded-md p-2 text-xs ring-1 hover:brightness-95 ${dayClass(d)}${isToday ? ' outline outline-2 outline-offset-1 outline-accent' : ''}`}>
+                    <div className="flex items-baseline justify-between"><span className={`text-lg font-bold ${isToday ? 'text-accent-700' : ''}`}>{Number(d.date.slice(8))}</span><span className="text-[11px] font-semibold text-slate-500">{fmt(d.date, 'EEE MMM')}</span></div>
                     {d.holiday && <span className="font-medium text-amber-800">{d.holiday}</span>}
                     {d.entries.map((e) => (
                       <div key={e.booking_id + e.resource_id} title={entryTitle(e)} style={bookingColours.get(e.booking_id)} className={`rounded px-2 py-1.5 leading-snug${e.tentative ? ' border border-dashed border-slate-500' : ''}`}>
@@ -144,7 +144,7 @@ export default function TeamCalendar({ mode = 'admin' }: { mode?: 'admin' | 'lea
         {data && !stale && isWeek && layout === 'resource' && (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] table-fixed border-separate border-spacing-1" aria-label={weekTitle(data.days)}>
-              <thead><tr><th className="w-40" />{data.days.map((d) => <th key={d.date} className={`text-xs font-semibold ${d.date === data.today ? 'text-blue-700' : 'text-slate-500'}`}>{fmt(d.date, 'EEE d')}</th>)}</tr></thead>
+              <thead><tr><th className="w-40" />{data.days.map((d) => <th key={d.date} className={`text-xs font-semibold ${d.date === data.today ? 'text-accent-700' : 'text-slate-500'}`}>{fmt(d.date, 'EEE d')}</th>)}</tr></thead>
               <tbody>
                 {data.resources.filter((r) => !resource || r.id === resource).map((r) => (
                   <tr key={r.id}>
@@ -171,7 +171,7 @@ export default function TeamCalendar({ mode = 'admin' }: { mode?: 'admin' | 'lea
         )}
         <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
           <span><span className="mr-1 inline-block h-3 w-3 rounded-sm" style={{ background: 'linear-gradient(90deg,#cfe3ff,#ffd9c9,#d6f5d6)' }} />Activity (each booking has its own colour)</span>
-          <span><span className="mr-1 inline-block h-3 w-3 rounded-sm border border-dashed border-slate-500 bg-white" />Dashed = pending approval</span>
+          <span><span className="mr-1 inline-block h-3 w-3 rounded-sm border border-dashed border-slate-500 bg-surface" />Dashed = pending approval</span>
           <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-sky-200" />Leave</span>
           <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-amber-50 ring-1 ring-amber-300" />Holiday</span>
           <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-slate-100 ring-1 ring-slate-300" />Weekend</span>
@@ -190,7 +190,7 @@ export default function TeamCalendar({ mode = 'admin' }: { mode?: 'admin' | 'lea
                     <span style={bookingColours.get(e.booking_id)} className="rounded px-1.5 py-0.5 text-xs font-semibold">{who(e)}</span>
                     {mode === 'lead' ? <span className="font-medium">{e.application_name} v{e.application_version}</span> : (
                       <Link to={`/admin/bookings?booking=${encodeURIComponent(e.booking_id)}`} title="Open booking details"
-                        className="inline-flex items-center gap-1 font-medium text-blue-700 hover:underline focus-visible:underline">
+                        className="inline-flex items-center gap-1 font-medium text-accent-700 hover:underline focus-visible:underline">
                         {e.application_name} v{e.application_version}<ExternalLink size={12} aria-hidden="true" /></Link>)}
                     <span>{e.activity_name}</span>
                     <span className="font-mono text-[11px] break-all text-slate-500" title="Booking ID">{e.booking_id}</span>
@@ -268,9 +268,9 @@ function MonthByEngineer({ data, resourceId, colours, entryTitle, onPick }: { da
       <table className="min-w-max border-separate border-spacing-0 text-[11px]" aria-label={monthLabel(data.month)}>
         <thead>
           <tr>
-            <th className="sticky left-0 z-10 w-32 min-w-32 border-r-2 border-slate-200 bg-white" />
+            <th className="sticky left-0 z-10 w-32 min-w-32 border-r-2 border-slate-200 bg-surface" />
             {days.map((d) => (
-              <th key={d.date} className={`h-9 min-w-[34px] border-b border-l border-slate-200 pt-0.5 text-center text-[11px] leading-tight font-bold ${d.weekend ? 'bg-slate-100' : ''} ${d.date === data.today ? 'text-blue-700' : ''}`}>
+              <th key={d.date} className={`h-9 min-w-[34px] border-b border-l border-slate-200 pt-0.5 text-center text-[11px] leading-tight font-bold ${d.weekend ? 'bg-slate-100' : ''} ${d.date === data.today ? 'text-accent-700' : ''}`}>
                 {Number(d.date.slice(8))}<span className="block text-[9px] font-medium text-slate-500">{fmt(d.date, 'EEEEE')}</span>
               </th>
             ))}
@@ -279,7 +279,7 @@ function MonthByEngineer({ data, resourceId, colours, entryTitle, onPick }: { da
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
-              <th scope="row" className="sticky left-0 z-10 h-10 w-32 min-w-32 border-r-2 border-b border-slate-200 bg-white px-2 text-left text-xs font-semibold whitespace-nowrap" title={r.display_name}>{r.engineer_name || r.display_name}</th>
+              <th scope="row" className="sticky left-0 z-10 h-10 w-32 min-w-32 border-r-2 border-b border-slate-200 bg-surface px-2 text-left text-xs font-semibold whitespace-nowrap" title={r.display_name}>{r.engineer_name || r.display_name}</th>
               {runsFor(r.id).map((run) => {
                 const d = days[run.from]
                 const base = 'h-10 cursor-pointer border-b border-l border-slate-200 align-middle hover:brightness-95'

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { get, post, put, validationMessage } from '../../api/client'
 import { ErrorState, Field, PageHeader, Spinner } from '../../components/ui'
+import { useTheme } from '../../lib/theme'
 import { useToast } from '../../lib/toast'
 import { useAsync } from '../../lib/useAsync'
 
@@ -8,6 +9,7 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export default function SettingsPage() {
   const toast = useToast()
+  const { refreshDefaults } = useTheme()
   const { data, error, loading, reload } = useAsync<any>(() => get('/api/admin/settings'))
   const [v, setV] = useState<any>(null)
   const [testTo, setTestTo] = useState('')
@@ -22,7 +24,7 @@ export default function SettingsPage() {
       smtp_host: v.smtp_host || null, smtp_username: v.smtp_username || null,
       email_primary: v.email_primary || null, email_fallback: v.email_fallback || null,
       ses_region: v.ses_region || null, ses_configuration_set: v.ses_configuration_set || null }
-    try { await put('/api/admin/settings', { values }); toast('success', 'Settings saved'); reload() } catch (e) { toast('error', validationMessage(e)) }
+    try { await put('/api/admin/settings', { values }); toast('success', 'Settings saved'); reload(); refreshDefaults() } catch (e) { toast('error', validationMessage(e)) }
   }
   const env = data.environment
   const sendTest = async (provider: 'smtp' | 'ses' | null) => {
@@ -46,6 +48,14 @@ export default function SettingsPage() {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.pending_expiry_enabled} onChange={(e) => setV({ ...v, pending_expiry_enabled: e.target.checked })} />Expire pending requests automatically (releases the reservation)</label>
         <Field label="Pending reservation expiry (hours)" htmlFor="s-ph"><input id="s-ph" type="number" min={1} className="input w-40" value={v.pending_expiry_hours} onChange={(e) => setV({ ...v, pending_expiry_hours: e.target.value })} /></Field>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.requester_direct_cancel_pending} onChange={(e) => setV({ ...v, requester_direct_cancel_pending: e.target.checked })} />Requesters may cancel their own pending requests without admin approval (approved bookings always require a request)</label>
+      </section>
+      <section className="card space-y-3 p-4">
+        <h2 className="text-sm font-semibold">Appearance</h2>
+        <p className="text-xs text-slate-500">The look people get until they choose their own. Everyone can pick Style A or B and Light, Dark or System from the palette button in the header (or on the sign-in page); their choice follows their account.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Default style" htmlFor="s-us"><select id="s-us" className="input" value={v.ui_default_style} onChange={(e) => setV({ ...v, ui_default_style: e.target.value })}><option value="A">Style A · sidebar</option><option value="B">Style B · top bar</option></select></Field>
+          <Field label="Default mode" htmlFor="s-um"><select id="s-um" className="input" value={v.ui_default_mode} onChange={(e) => setV({ ...v, ui_default_mode: e.target.value })}><option value="system">System (follows the device)</option><option value="light">Light</option><option value="dark">Dark</option></select></Field>
+        </div>
       </section>
       <section className="card space-y-3 p-4">
         <h2 className="text-sm font-semibold">Activity initiation email</h2>
