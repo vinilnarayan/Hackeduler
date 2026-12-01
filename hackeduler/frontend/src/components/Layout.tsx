@@ -5,6 +5,8 @@ import {
   Info, PartyPopper, Plane, Settings, Fingerprint, Boxes, SlidersHorizontal, Users, UserCog, X, LayoutDashboard, ListChecks,
 } from 'lucide-react'
 import { useAuth } from '../lib/auth'
+import { CompletionReminder } from './CompletionReminder'
+import { TodayReminder } from './TodayReminder'
 import { AboutDialog, CONTACT_EMAIL, CREDIT, Logo } from './Brand'
 
 interface NavItem { to: string; label: string; icon: ReactNode }
@@ -65,6 +67,7 @@ function Link({ item, onNav }: { item: NavItem; onNav: () => void }) {
 export function Layout() {
   const { user, logout, acting, exitActing } = useAuth()
   const [open, setOpen] = useState(false)
+  const [todayDone, setTodayDone] = useState(false)   // the "today" reminder is shown first, then the completion reminder
   const [about, setAbout] = useState(false)
   const isAdmin = user?.role === 'admin'
   const sidebar = (
@@ -119,7 +122,7 @@ export function Layout() {
           </div>
           <button className="btn-secondary" onClick={() => (acting ? exitActing() : logout())} aria-label="Sign out"><LogOut className="h-4 w-4" /><span className="hidden sm:inline">Sign out</span></button>
         </header>
-        <main id="main" className="mx-auto w-full max-w-[1600px] flex-1 p-4 sm:p-6"><Outlet /></main>
+        <main id="main" className="mx-auto w-full max-w-[1600px] flex-1 p-4 sm:p-6">{user?.role === 'resource' && <><TodayReminder onDone={() => setTodayDone(true)} /><CompletionReminder wait={!todayDone} /></>}<Outlet /></main>
         <footer className="border-t border-slate-200 px-4 py-2 text-center text-xs text-slate-500">Designed and developed by {CREDIT} · <a className="text-blue-700 underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></footer>
       </div>
       <AboutDialog open={about} onClose={() => setAbout(false)} />

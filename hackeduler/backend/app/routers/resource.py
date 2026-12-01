@@ -20,7 +20,7 @@ from ..deps import require_lead, require_resource
 from ..errors import bad_request, not_found
 from ..models import Booking, BookingResourceLock, BookingStatus, LockStatus, ResourceLeave, ResourceNote, User
 from ..schemas import ReportIn, ResourceBookingEdit, Strict, booking_requester_out
-from ..services import audit, booking_service, conflicts, reports
+from ..services import audit, booking_service, conflicts, reports, settings_service
 from ..services import availability
 from ..services.availability import now_utc
 from ..services.calendar_engine import expand_ranges
@@ -107,6 +107,48 @@ def list_bookings(status: str | None = None, report: str | None = Query(None, pa
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
     rows = db.scalars(stmt.order_by(Booking.start_date.desc()).limit(limit).offset(offset)).unique().all()
     return {"total": total, "items": [_out(b) for b in rows]}
+
+
+@router.get("/today")
+def today_activity(db: Session = Depends(get_db), user: User = Depends(require_resource)):
+    """What this engineer works on today (a confirmed reservation day for them, so weekends, holidays and leave are
+    excluded): the login reminder."""
+    today = settings_service.org_today(db)
+    ids = select(BookingResourceLock.booking_id).where(BookingResourceLock.resource_id == user.resource_id,
+                                                       BookingResourceLock.work_date == today,
+                                                       BookingResourceLock.lock_status == LockStatus.CONFIRMED)
+    rows = db.scalars(select(Booking).where(Booking.id.in_(ids), Booking.status == BookingStatus.APPROVED,
+                                            Booking.uses_resource(user.resource_id)).order_by(Booking.start_date)).unique().all()
+    leave = db.scalars(select(ResourceLeave).where(ResourceLeave.resource_id == user.resource_id, ResourceLeave.status == "active",
+                                                   ResourceLeave.start_date <= today, ResourceLeave.end_date >= today)).first()
+    return {"date": today.isoformat(), "items": [_out(b) for b in rows],
+            "on_leave": _leave_out(leave) if leave else None}
+
+
+@router.get("/pending-completion")
+def pending_completion(db: Session = Depends(get_db), user: User = Depends(require_resource)):
+    """My approved bookings whose end date has passed but that are not marked completed (login reminder)."""
+    rows = booking_service.pending_completion(db, user.resource_id)
+    today = settings_service.org_today(db)
+    return {"count": len(rows), "items": [{**_out(b), "days_ago": (today - b.end_date).days} for b in rows]}
+
+
+@router.post("/pending-completion/complete-all")
+def complete_all(db: Session = Depends(get_db), user: User = Depends(require_resource)):
+    rows = booking_service.pending_completion(db, user.resource_id)
+    for b in rows:
+        booking_service.mark_completed(db, user, b.id)
+    commit(db)
+    return {"completed": len(rows)}
+
+
+@router.post("/bookings/{booking_id}/complete")
+def complete(booking_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(require_resource)):
+    """The assigned engineer closes one of their own bookings once its end date has passed."""
+    b = booking_service.mark_completed(db, user, booking_id)
+    commit(db)
+    db.refresh(b)
+    return _out(b)
 
 
 @router.get("/bookings/{booking_id}")

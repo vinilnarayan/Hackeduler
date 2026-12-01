@@ -429,16 +429,13 @@ def apply_scheduled_deactivations(db: Session) -> list[uuid.UUID]:
     return ids
 
 
-def complete_past_bookings(db: Session) -> list[uuid.UUID]:
+def pending_completion(db: Session, resource_id: uuid.UUID) -> list[Booking]:
+    """Approved bookings of this resource (primary or additional) whose end date has passed: nothing completes them
+    automatically, the engineer closes them (login reminder)."""
     today = settings_service.org_today(db)
-    q = select(Booking).where(Booking.status == BookingStatus.APPROVED, Booking.end_date < today)
-    ids = []
-    for b in db.scalars(q.with_for_update(of=Booking, skip_locked=True)).unique().all():
-        _set_status(db, b, BookingStatus.COMPLETED, None, "Assessment window ended")
-        audit.record(db, "booking.completed", None, entity_type="booking", entity_id=b.id, booking_id=b.id,
-                     previous={"status": BookingStatus.APPROVED}, new={"status": BookingStatus.COMPLETED})
-        ids.append(b.id)
-    return ids
+    q = (select(Booking).where(Booking.status == BookingStatus.APPROVED, Booking.end_date < today,
+                               Booking.uses_resource(resource_id)).order_by(Booking.end_date, Booking.created_at))
+    return list(db.scalars(q).unique().all())
 
 
 # --------------------------------------------------------------------------------------
@@ -954,20 +951,23 @@ def cancel(db: Session, actor: User, booking_id: uuid.UUID, reason: str) -> Book
     return b
 
 
-def mark_completed(db: Session, admin: User, booking_id: uuid.UUID, note: str | None = None) -> Booking:
-    """Manually complete an approved booking that does not use a resource (e.g. an automated scan).
-    Resource bookings are completed automatically once their end date passes."""
-    if not admin.is_admin:
-        raise forbidden()
+def mark_completed(db: Session, actor: User, booking_id: uuid.UUID, note: str | None = None) -> Booking:
+    """Mark an approved booking completed. Nothing completes bookings automatically any more: an administrator can close
+    any approved booking, an engineer only their OWN (primary or additional resource) booking whose end date has passed."""
     b = lock_booking(db, booking_id)
+    if not actor.is_admin:
+        mine = actor.resource_id is not None and (b.resource_id == actor.resource_id
+                                                  or any(r.id == actor.resource_id for r in b.extra_resources))
+        if not actor.is_resource or not mine:
+            raise not_found("Booking")             # same answer whether it does not exist or belongs to someone else
+        if b.end_date is None or b.end_date >= settings_service.org_today(db):
+            raise conflict("Only a booking whose end date has passed can be marked completed.", "invalid_state")
     if b.status != BookingStatus.APPROVED:
         raise conflict("Only approved bookings can be marked completed.", "invalid_state")
-    if b.requires_resource:
-        raise conflict("Bookings with a security resource are completed automatically after their end date.", "invalid_state")
     prev = audit.booking_snapshot(b)
-    _set_status(db, b, BookingStatus.COMPLETED, admin, note or "Marked completed")
+    _set_status(db, b, BookingStatus.COMPLETED, actor, note or "Marked completed")
     db.flush()
-    audit.record(db, "booking.completed", admin, entity_type="booking", entity_id=b.id, booking_id=b.id,
+    audit.record(db, "booking.completed", actor, entity_type="booking", entity_id=b.id, booking_id=b.id,
                  previous=prev, new=audit.booking_snapshot(b), reason=note)
     return b
 

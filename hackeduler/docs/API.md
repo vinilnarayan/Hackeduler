@@ -109,6 +109,9 @@ resources answer 404.
 | GET | `/api/resource/dashboard` | Counts (assigned, in progress, upcoming, completed, reports shared V1/Met, reports to share, upcoming leaves) and short lists |
 | GET | `/api/resource/team-calendar?month=&week=&resource_id=` | **Team leads only** (resource users with `is_lead`; 403 for everyone else): the same read-only data as the admin Team Calendar |
 | GET | `/api/resource/calendar?month=YYYY-MM&week=YYYY-MM-DD` (`week` = just that Monday-first week) | Month grid (Monday-first weeks) for the signed-in resource: per day `state` (booked, conflict, leave, holiday, weekend, tentative, free), booking ids, holiday and leave; plus booking details and a summary (working days, booked, leave, free, on hold, holidays, clashes). Defaults to the current month; bad month -> 422 |
+| GET | `/api/resource/today` | Login reminder: my confirmed reservation days for today (bookings + leave) |
+| GET | `/api/resource/pending-completion` | Login reminder: my approved bookings whose end date has passed (`count`, `items` with `days_ago`) |
+| POST | `/api/resource/bookings/{id}/complete`, `/api/resource/pending-completion/complete-all` | Close my own ended booking(s) (audited `booking.completed`; 409 before the end date has passed) |
 | GET | `/api/resource/bookings?status&report=shared\|pending&q` | Approved / completed bookings that use their resource (as primary or additional) |
 | GET | `/api/resource/bookings/{id}` | One assigned booking |
 | PATCH | `/api/resource/bookings/{id}` | The assigned engineer edits the DETAILS of their own approved booking: any of `application_name, application_version, pci_dss_scope, poc_name, poc_email, additional_comments` plus **required** `reason` (dates, activity, resource and product are refused). Audited under the engineer; sends the "Booking Updated" email naming them |
@@ -169,7 +172,7 @@ Every booking payload (requester, admin and resource views) carries `report_shar
 
 Users accept `product_id` / `implementation_id` on create and update. Bookings (admin create/modify) accept them too.
 `GET /api/admin/bookings` filters by `product_id`, `implementation_id` and `requires_resource`. `POST /api/admin/bookings/{id}/complete`
-completes an approved booking that has no resource. The dashboard accepts `product_id` and returns `product_distribution`,
+completes any approved booking (nothing completes bookings automatically any more). The dashboard accepts `product_id` and returns `product_distribution`,
 `implementation_distribution` and `product_month_matrix`.
 
 ### Conflicts and audit

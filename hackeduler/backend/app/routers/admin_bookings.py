@@ -319,7 +319,7 @@ def cancel(booking_id: uuid.UUID, body: CancelIn, db: Session = Depends(get_db),
 @router.post("/bookings/{booking_id}/complete")
 def complete(booking_id: uuid.UUID, body: CompleteIn | None = None, db: Session = Depends(get_db),
              admin: User = Depends(require_admin)):
-    """Mark an approved booking that needs no security resource (e.g. a scan) as completed."""
+    """Mark any approved booking as completed (bookings are no longer completed automatically)."""
     b = booking_service.mark_completed(db, admin, booking_id, body.note if body else None)
     commit(db)
     return _out(db, b)
@@ -435,11 +435,9 @@ def audit_log(booking_id: uuid.UUID | None = None, actor: str | None = Query(Non
 
 @router.post("/jobs/run")
 def run_jobs(db: Session = Depends(get_db), admin: User = Depends(require_admin)):
-    """Manually trigger expiry/completion sweeps (the worker also runs them periodically)."""
+    """Manually trigger the expiry sweeps (the worker also runs them periodically)."""
     expired = booking_service.expire_stale_pending(db)
     deactivated = booking_service.apply_scheduled_deactivations(db)
-    completed = booking_service.complete_past_bookings(db)
     commit(db)
-    return {"expired": [str(x) for x in expired], "deactivated_resources": [str(x) for x in deactivated],
-            "completed": [str(x) for x in completed]}
+    return {"expired": [str(x) for x in expired], "deactivated_resources": [str(x) for x in deactivated]}
 

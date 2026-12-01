@@ -26,8 +26,6 @@ def run_once() -> dict:
         db.commit()
         result["deactivated"] = len(booking_service.apply_scheduled_deactivations(db))
         db.commit()
-        result["completed"] = len(booking_service.complete_past_bookings(db))
-        db.commit()
         result["initiation"] = initiation.send_due(db)
         db.commit()
         result["email"] = email_sender.process_outbox(db)
