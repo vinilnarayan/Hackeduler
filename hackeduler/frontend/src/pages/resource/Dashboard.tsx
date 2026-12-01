@@ -48,7 +48,7 @@ export default function ResourceDashboard() {
         <BookingList title="Upcoming assignments" items={data.upcoming} empty="No upcoming assignments" />
         <BookingList title="Reports waiting to be shared" items={data.reports_pending} empty="All reports are shared" />
         <div className="card">
-          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2 text-sm font-semibold">Upcoming leave<Link to="/leaves" className="text-xs font-normal text-blue-700">Manage</Link></div>
+          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2 text-sm font-semibold">Upcoming leave<Link to="/leaves" className="text-xs font-normal text-accent-700">Manage</Link></div>
           {data.leaves.length === 0 ? <Empty title="No upcoming leave" /> : (
             <ul className="divide-y divide-slate-100">{data.leaves.map((l: any) => (
               <li key={l.id} className="flex items-center justify-between px-4 py-2 text-sm"><span>{fmt(l.start_date)} – {fmt(l.end_date)}</span><span className="text-xs text-slate-500">{l.leave_type ?? ''}</span></li>

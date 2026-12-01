@@ -286,3 +286,12 @@ Administrators can edit every booking at any time (Bookings → open → Modify)
 
 ### Closing bookings, and the login reminders (engineers)
 Bookings are **not** completed automatically any more. When an engineer logs in, a popup shows **today's activity** (reminder only), then, if any of their approved bookings have ended, a popup lists them with **Mark as completed** (per booking) and **Mark all as completed**. **Remind me later** hides it until the next login; a banner stays on every engineer page until the list is empty. An engineer can close only their own booking after its end date; an administrator can close any approved booking (booking → Mark completed). Closing is audited and sends no email.
+
+
+## Appearance (style A/B, light/dark/system)
+
+* Everyone can pick **Style A** (sidebar, indigo) or **Style B** (top bar, teal) and **Light**, **Dark** or **System** (follows the device).
+  On the sign-in page the choice is kept in that browser; once signed in it is saved to the account (`users.ui_style`, `users.ui_mode`, migration 0026,
+  both nullable) and follows the person to any device. The palette button in the header changes it and has "Use default".
+* Admin > Settings > Appearance sets the **default** (`ui_default_style`, `ui_default_mode`) for people who have not chosen. The default is A / System.
+* Migration 0026 only adds the two nullable columns; no existing data changes and every existing user starts on the default look.

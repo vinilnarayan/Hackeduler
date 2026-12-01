@@ -3,6 +3,8 @@ import { KeyRound } from 'lucide-react'
 import { CONTACT_EMAIL, CREDIT, Logo } from '../components/Brand'
 import { get, validationMessage } from '../api/client'
 import { useAuth } from '../lib/auth'
+import { useTheme } from '../lib/theme'
+import { ThemeControls } from '../components/ThemeMenu'
 
 interface PublicSSO {
   providers: { slug: string; display_name: string; provider_type: string }[]
@@ -32,6 +34,7 @@ const ICON: Record<string, string> = { entra: '▦', okta: '◎', google: 'G', k
 
 export default function Login() {
   const { login } = useAuth()
+  const { style } = useTheme()
   const params = new URLSearchParams(window.location.search)
   const ssoError = params.get('sso_error')
   const forceLocal = params.get('local') === '1'
@@ -55,9 +58,8 @@ export default function Login() {
   const mode = cfg?.local_login_mode ?? 'all'
   const localVisible = mode === 'all' || (mode === 'admins_only' && (showLocal || providers.length === 0)) || forceLocal
 
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 p-4">
-      <div className="card w-full max-w-sm space-y-4 p-6">
+  const form = (
+    <div className="space-y-4">
         <div className="flex items-center gap-2">
           <Logo className="h-12 w-12" />
           <div><h1 className="text-lg font-semibold">Hackeduler</h1><p className="text-xs text-slate-500">Sign in to continue</p></div>
@@ -96,7 +98,29 @@ export default function Login() {
         )}
         <p className="text-center text-[11px] text-slate-400">Internal use only. All activity is audited.</p>
         <p className="text-center text-[11px] text-slate-500">Designed and developed by {CREDIT}<br /><a className="underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
+      <div className="border-t border-slate-200 pt-3"><ThemeControls compact /></div>
+    </div>
+  )
+
+  // Style A: a branded panel beside the form. Style B: one centred card on a softly lit background.
+  if (style === 'B') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-page p-4" style={{ backgroundImage: 'radial-gradient(900px 420px at 85% -10%, color-mix(in srgb, var(--ac-solid) 24%, transparent), transparent)' }}>
+        <div className="card w-full max-w-sm p-6">{form}</div>
       </div>
+    )
+  }
+  return (
+    <div className="flex min-h-screen bg-surface">
+      <div className="relative hidden flex-1 flex-col justify-end overflow-hidden p-12 text-white lg:flex" style={{ background: 'linear-gradient(145deg,#312e81 0%,#4f46e5 55%,#7c3aed 100%)' }}>
+        <div aria-hidden className="absolute -top-28 -right-28 h-96 w-96 rounded-full bg-white/10" />
+        <div aria-hidden className="absolute -bottom-32 -left-24 h-[26rem] w-[26rem] rounded-full bg-white/10" />
+        <div className="relative max-w-md">
+          <div className="text-4xl leading-tight font-bold tracking-tight">Book security testing in minutes, not email threads.</div>
+          <p className="mt-4 text-base text-white/85">One place for requesters, engineers and admins to plan assessments, share reports and keep capacity honest.</p>
+        </div>
+      </div>
+      <div className="flex flex-1 items-center justify-center p-6"><div className="w-full max-w-sm">{form}</div></div>
     </div>
   )
 }

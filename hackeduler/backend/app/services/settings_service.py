@@ -37,6 +37,8 @@ DEFAULTS: dict[str, tuple[Any, str]] = {
     "email_fallback": (None, "Mail service tried when the primary fails: smtp | ses | none (null = HACKEDULER_EMAIL_FALLBACK env)"),
     "ses_region": (None, "AWS region of Amazon SES, e.g. ap-south-1 (null = HACKEDULER_AWS_REGION / AWS_REGION env)"),
     "ses_configuration_set": (None, "Optional Amazon SES configuration set name (null = env)"),
+    "ui_default_style": ("A", "Look of the app for people who have not chosen one: A (sidebar) or B (top bar)"),
+    "ui_default_mode": ("system", "Colour mode for people who have not chosen one: light | dark | system (follows the device)"),
 }
 
 VALIDATORS = {
@@ -63,6 +65,8 @@ VALIDATORS = {
     "email_fallback": lambda v: v is None or v in ("smtp", "ses", "none"),
     "ses_region": lambda v: v is None or (isinstance(v, str) and re.fullmatch(r"[a-z]{2}(-[a-z]+)+-\d", v) is not None),
     "ses_configuration_set": lambda v: v is None or (isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", v) is not None),
+    "ui_default_style": lambda v: v in ("A", "B"),
+    "ui_default_mode": lambda v: v in ("light", "dark", "system"),
 }
 
 
@@ -108,3 +112,7 @@ def org_tz(db: Session) -> ZoneInfo:
 
 def org_today(db: Session) -> date:
     return datetime.now(org_tz(db)).date()
+
+
+def ui_defaults(db: Session) -> dict[str, str]:
+    return {"style": get_setting(db, "ui_default_style"), "mode": get_setting(db, "ui_default_mode")}

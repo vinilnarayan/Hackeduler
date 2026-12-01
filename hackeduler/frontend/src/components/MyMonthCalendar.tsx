@@ -29,7 +29,7 @@ const monthLabel = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocale
 
 function Legend() {
   const items: [string, string][] = [['bg-blue-100 ring-1 ring-blue-300', 'Assigned activity'], ['bg-emerald-50 ring-1 ring-emerald-300', 'Free'], ['bg-sky-100 ring-1 ring-sky-300', 'My leave'],
-    ['bg-amber-50 ring-1 ring-amber-300', 'Holiday'], ['bg-slate-100 ring-1 ring-slate-300', 'Weekend'], ['bg-white ring-1 ring-slate-300 [background-image:repeating-linear-gradient(45deg,#e2e8f0,#e2e8f0_3px,transparent_3px,transparent_7px)]', 'On hold (request pending approval)'],
+    ['bg-amber-50 ring-1 ring-amber-300', 'Holiday'], ['bg-slate-100 ring-1 ring-slate-300', 'Weekend'], ['bg-surface ring-1 ring-slate-300 [background-image:repeating-linear-gradient(45deg,var(--color-slate-200),var(--color-slate-200)_3px,transparent_3px,transparent_7px)]', 'On hold (request pending approval)'],
     ['bg-red-50 ring-2 ring-red-400', 'Leave clashes with an activity'], ['bg-yellow-100 ring-1 ring-yellow-300', 'Has a note']]
   return <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">{items.map(([c, l]) => <span key={l} className="inline-flex items-center gap-1.5"><span className={`inline-block h-3 w-3 rounded-sm ${c}`} />{l}</span>)}</div>
 }
@@ -53,7 +53,7 @@ export function MyMonthCalendar() {
   const step = (n: number) => (isWeek ? setAnchor((a) => shiftDays(a, 7 * n)) : cur && setMonth(shiftMonth(cur, n)))
   const unit = isWeek ? 'week' : 'month'
   const title = isWeek ? (data && !stale && data.days.length ? `${fmt(data.days[0].date, 'd MMM')} – ${fmt(data.days[data.days.length - 1].date, 'd MMM yyyy')}` : 'Week') : cur ? monthLabel(cur) : 'Calendar'
-  const seg = (on: boolean) => `rounded px-3 py-1 text-sm ${on ? 'bg-blue-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`
+  const seg = (on: boolean) => `rounded px-3 py-1 text-sm ${on ? 'bg-accent text-accent-on' : 'text-slate-600 hover:bg-slate-100'}`
   const order = data ? Object.values(data.bookings).sort((a, b) => a.start_date.localeCompare(b.start_date)) : []
   const colour = (id: string) => PALETTE[Math.max(0, order.findIndex((b) => b.id === id)) % PALETTE.length]
   const s = data?.summary
@@ -64,11 +64,11 @@ export function MyMonthCalendar() {
         <button className="btn-secondary" aria-label={`Previous ${unit}`} disabled={!data} onClick={() => step(-1)}><ChevronLeft className="h-4 w-4" /></button>
         <button className="btn-secondary" aria-label={`Next ${unit}`} disabled={!data} onClick={() => step(1)}><ChevronRight className="h-4 w-4" /></button>
         <button className="btn-secondary" onClick={() => { setMonth(undefined); setAnchor(isoDay(new Date())) }}>Today</button>
-        <div className="flex rounded-md border border-slate-300 bg-white p-0.5" role="group" aria-label="View">
+        <div className="flex rounded-md border border-slate-300 bg-surface p-0.5" role="group" aria-label="View">
           <button aria-pressed={!isWeek} className={seg(!isWeek)} onClick={() => { if (isWeek) { setView('month'); setMonth(data?.days[0]?.date.slice(0, 7)) } }}>Month</button>
           <button aria-pressed={isWeek} className={seg(isWeek)} onClick={() => { if (!isWeek) { setView('week'); setAnchor(month && month !== isoDay(new Date()).slice(0, 7) ? `${month}-01` : isoDay(new Date())) } }}>Week</button>
         </div>
-        <div className="flex rounded-md border border-slate-300 bg-white p-0.5" role="group" aria-label="Layout">
+        <div className="flex rounded-md border border-slate-300 bg-surface p-0.5" role="group" aria-label="Layout">
           <button aria-pressed={layout === 'day'} className={seg(layout === 'day')} onClick={() => setLayout('day')}>By day</button>
           <button aria-pressed={layout === 'engineer'} className={seg(layout === 'engineer')} onClick={() => setLayout('engineer')}>By engineer</button>
         </div>
@@ -94,9 +94,9 @@ export function MyMonthCalendar() {
               const isToday = d.date === data.today
               const base = (isWeek ? 'flex min-h-56 flex-col' : 'flex min-h-24 flex-col') + ' gap-1 rounded-md p-1.5 text-xs ring-1 '
               const tone: Record<State, string> = {
-                booked: 'bg-white ring-slate-200', conflict: 'bg-red-50 ring-2 ring-red-400', leave: 'bg-sky-100 ring-sky-300',
+                booked: 'bg-surface ring-slate-200', conflict: 'bg-red-50 ring-2 ring-red-400', leave: 'bg-sky-100 ring-sky-300',
                 holiday: 'bg-amber-50 ring-amber-300', weekend: 'bg-slate-100 ring-slate-200 text-slate-400',
-                tentative: 'bg-white ring-slate-300 [background-image:repeating-linear-gradient(45deg,#e2e8f0,#e2e8f0_3px,transparent_3px,transparent_7px)]',
+                tentative: 'bg-surface ring-slate-300 [background-image:repeating-linear-gradient(45deg,var(--color-slate-200),var(--color-slate-200)_3px,transparent_3px,transparent_7px)]',
                 free: 'bg-emerald-50 ring-emerald-200',
               }
               const names = d.booking_ids.map((id) => data.bookings[id]?.application_name).filter(Boolean).join(', ')
@@ -104,8 +104,8 @@ export function MyMonthCalendar() {
               return (
                 <div key={d.date} role="gridcell" tabIndex={0} aria-label={label} data-state={d.state} onClick={() => setPicked(d.date)}
                   onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setPicked(d.date) } }}
-                  className={'cursor-pointer hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ' + base + tone[d.state] + (d.in_month ? '' : ' opacity-40') + (isToday ? ' outline outline-2 outline-offset-1 outline-blue-600' : '')}>
-                  <div className="flex items-center justify-between"><span className={`font-semibold ${isToday ? 'text-blue-700' : ''}`}>{num}</span>{d.state === 'free' && d.in_month && <span className="text-[10px] font-medium text-emerald-700">Free</span>}</div>
+                  className={'cursor-pointer hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ' + base + tone[d.state] + (d.in_month ? '' : ' opacity-40') + (isToday ? ' outline outline-2 outline-offset-1 outline-accent' : '')}>
+                  <div className="flex items-center justify-between"><span className={`font-semibold ${isToday ? 'text-accent-700' : ''}`}>{num}</span>{d.state === 'free' && d.in_month && <span className="text-[10px] font-medium text-emerald-700">Free</span>}</div>
                   {d.booking_ids.map((id) => {
                     const b = data.bookings[id]
                     if (!b) return null
@@ -167,9 +167,9 @@ function OwnTimeline({ data, name, colour, week, onPick, onOpen }: { data: Cal; 
       <table className="min-w-max border-separate border-spacing-0 text-[11px]" aria-label="My timeline">
         <thead>
           <tr>
-            <th className="sticky left-0 z-10 w-32 min-w-32 border-r-2 border-slate-200 bg-white" />
+            <th className="sticky left-0 z-10 w-32 min-w-32 border-r-2 border-slate-200 bg-surface" />
             {days.map((d) => (
-              <th key={d.date} className={`h-9 border-b border-l border-slate-200 pt-0.5 text-center text-[11px] leading-tight font-bold ${week ? 'min-w-24' : 'min-w-[34px]'} ${d.state === 'weekend' ? 'bg-slate-100' : ''} ${d.date === data.today ? 'text-blue-700' : ''}`}>
+              <th key={d.date} className={`h-9 border-b border-l border-slate-200 pt-0.5 text-center text-[11px] leading-tight font-bold ${week ? 'min-w-24' : 'min-w-[34px]'} ${d.state === 'weekend' ? 'bg-slate-100' : ''} ${d.date === data.today ? 'text-accent-700' : ''}`}>
                 {week ? fmt(d.date, 'EEE d') : <>{Number(d.date.slice(8))}<span className="block text-[9px] font-medium text-slate-500">{fmt(d.date, 'EEEEE')}</span></>}
               </th>
             ))}
@@ -177,7 +177,7 @@ function OwnTimeline({ data, name, colour, week, onPick, onOpen }: { data: Cal; 
         </thead>
         <tbody>
           <tr>
-            <th scope="row" className="sticky left-0 z-10 h-12 w-32 min-w-32 border-r-2 border-b border-slate-200 bg-white px-2 text-left text-xs font-semibold whitespace-nowrap">{name}</th>
+            <th scope="row" className="sticky left-0 z-10 h-12 w-32 min-w-32 border-r-2 border-b border-slate-200 bg-surface px-2 text-left text-xs font-semibold whitespace-nowrap">{name}</th>
             {runs.map((run) => {
               const d = days[run.from]
               const base = 'h-12 cursor-pointer border-b border-l border-slate-200 align-middle hover:brightness-95'

@@ -167,7 +167,7 @@ export default function NewBooking() {
               <p className="mt-1">{check.message}</p>
               {check.suggested_start_date && (
                 <button type="button" className="btn-secondary mt-3" onClick={() => setStart(check.suggested_start_date!)}>
-                  <Sparkles className="h-4 w-4 text-amber-600" /> Use next available date: {fmt(check.suggested_start_date)}
+                  <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-400" /> Use next available date: {fmt(check.suggested_start_date)}
                 </button>
               )}
             </div>

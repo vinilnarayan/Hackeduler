@@ -85,10 +85,10 @@ function Templates() {
               <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Colour">
                 {COLOURS.map((c) => (
                   <button key={c.hex} type="button" aria-label={c.name} aria-pressed={edit.accent.toLowerCase() === c.hex} title={c.name} onClick={() => setEdit({ ...edit, accent: c.hex })}
-                    className={`h-7 w-7 rounded-full border-2 border-white ring-1 ring-slate-300 ${edit.accent.toLowerCase() === c.hex ? 'ring-2 ring-slate-900' : ''}`} style={{ background: c.hex }} />
+                    className={`h-7 w-7 rounded-full border-2 border-surface ring-1 ring-slate-300 ${edit.accent.toLowerCase() === c.hex ? 'ring-2 ring-slate-900' : ''}`} style={{ background: c.hex }} />
                 ))}
                 <label className="ml-1 flex items-center gap-1 text-xs text-slate-600">Custom
-                  <input type="color" aria-label="Custom colour" className="h-7 w-9 cursor-pointer rounded border border-slate-300 bg-white p-0.5" value={isHex(edit.accent) ? edit.accent : '#0f2744'} onChange={(e) => setEdit({ ...edit, accent: e.target.value })} />
+                  <input type="color" aria-label="Custom colour" className="h-7 w-9 cursor-pointer rounded border border-slate-300 bg-surface p-0.5" value={isHex(edit.accent) ? edit.accent : '#0f2744'} onChange={(e) => setEdit({ ...edit, accent: e.target.value })} />
                 </label>
               </div>
             </div>

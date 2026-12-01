@@ -23,7 +23,7 @@ export function ReportLink({ shared, type, url, label }: { shared?: boolean; typ
   const name = type === 'Met' ? 'Met Report' : 'Not Met Report'
   return (
     <a href={url} target="_blank" rel="noopener noreferrer" title="Open the report in SharePoint (new tab)" aria-label={`${label ?? 'Open'} ${name}`}
-       className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-blue-700 hover:bg-blue-100">
+       className="inline-flex items-center gap-1 rounded-md border border-accent-200 bg-accent-50 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-accent-700 hover:bg-accent-100">
       <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" /></svg>{name}
     </a>
   )
@@ -102,7 +102,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
   if (!open) return null
   const w = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' }[size]
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 sm:p-8" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 sm:p-8" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} className={`card w-full ${w} my-auto`}>
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
           <h2 id={titleId} className="text-base font-semibold">{title}</h2>
@@ -121,7 +121,7 @@ export function Field({ label, children, hint, error, htmlFor }: { label: string
       <label className="label" htmlFor={htmlFor}>{label}</label>
       {children}
       {hint && !error && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      {error && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
     </div>
   )
 }

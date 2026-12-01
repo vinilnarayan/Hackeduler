@@ -32,7 +32,7 @@ function ChartCard({ title, children, table }: { title: string; children: ReactN
   )
 }
 
-const tip = { contentStyle: { fontSize: 12, borderRadius: 6, border: '1px solid #e2e8f0' }, cursor: { fill: 'rgba(148,163,184,0.15)' } }
+const tip = { contentStyle: { fontSize: 12, borderRadius: 6, border: '1px solid var(--color-slate-200)', background: 'var(--color-surface)', color: 'var(--color-slate-900)' }, cursor: { fill: 'rgba(148,163,184,0.15)' } }
 
 export default function AdminDashboard() {
   const [range, setRange] = useState({ start: '', end: '', product_id: '', tag: '' })
@@ -82,27 +82,27 @@ export default function AdminDashboard() {
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartCard title="Monthly resource utilisation (%)" table={{ cols: ['Month', 'Booked days', 'Capacity days', 'Utilisation %'], rows: ch.monthly_utilization.map((m: any) => [m.month, m.used_days, m.capacity_days, m.utilization_pct]) }}>
           <ResponsiveContainer><BarChart data={ch.monthly_utilization} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="#eef2f7" /><XAxis dataKey="month" tick={AXIS} tickLine={false} axisLine={{ stroke: '#cbd5e1' }} /><YAxis tick={AXIS} tickLine={false} axisLine={false} domain={[0, 100]} unit="%" />
+            <CartesianGrid vertical={false} stroke="var(--color-slate-100)" /><XAxis dataKey="month" tick={AXIS} tickLine={false} axisLine={{ stroke: 'var(--color-slate-300)' }} /><YAxis tick={AXIS} tickLine={false} axisLine={false} domain={[0, 100]} unit="%" />
             <Tooltip {...tip} formatter={(v: any, _n, p: any) => [`${v}% (${p.payload.used_days}/${p.payload.capacity_days} days)`, 'Utilisation']} />
             <Bar dataKey="utilization_pct" fill={SERIES} radius={[4, 4, 0, 0]} maxBarSize={28} />
           </BarChart></ResponsiveContainer>
         </ChartCard>
         <ChartCard title="Monthly booking volume (submitted)" table={{ cols: ['Month', 'Requests'], rows: ch.monthly_volume.map((m: any) => [m.month, m.count]) }}>
           <ResponsiveContainer><BarChart data={ch.monthly_volume} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="#eef2f7" /><XAxis dataKey="month" tick={AXIS} tickLine={false} axisLine={{ stroke: '#cbd5e1' }} /><YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} />
+            <CartesianGrid vertical={false} stroke="var(--color-slate-100)" /><XAxis dataKey="month" tick={AXIS} tickLine={false} axisLine={{ stroke: 'var(--color-slate-300)' }} /><YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} />
             <Tooltip {...tip} formatter={(v: any) => [v, 'Requests']} /><Bar dataKey="count" fill={SERIES} radius={[4, 4, 0, 0]} maxBarSize={28} />
           </BarChart></ResponsiveContainer>
         </ChartCard>
         <ChartCard title="Resource-wise allocation (booked working days)" table={{ cols: ['Resource', 'Engineer', 'Booked', 'Capacity', '%'], rows: ch.resource_allocation.map((r: any) => [r.resource, r.engineer_name, r.booked_days, r.capacity_days, r.utilization_pct]) }}>
           <ResponsiveContainer><BarChart layout="vertical" data={ch.resource_allocation.map((r: any) => ({ ...r, label: `${r.resource} · ${r.engineer_name}` }))} margin={{ top: 0, right: 16, left: 8, bottom: 0 }}>
-            <CartesianGrid horizontal={false} stroke="#eef2f7" /><XAxis type="number" tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} /><YAxis type="category" dataKey="label" tick={AXIS} width={170} tickLine={false} axisLine={false} />
+            <CartesianGrid horizontal={false} stroke="var(--color-slate-100)" /><XAxis type="number" tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} /><YAxis type="category" dataKey="label" tick={AXIS} width={170} tickLine={false} axisLine={false} />
             <Tooltip {...tip} formatter={(v: any, _n, p: any) => [`${v} of ${p.payload.capacity_days} days (${p.payload.utilization_pct}%)`, 'Booked']} />
             <Bar dataKey="booked_days" fill={SERIES} radius={[0, 4, 4, 0]} maxBarSize={18} />
           </BarChart></ResponsiveContainer>
         </ChartCard>
         <ChartCard title="Booking status distribution (bookings in range)" table={{ cols: ['Status', 'Count'], rows: ch.status_distribution.map((s: any) => [s.label, s.count]) }}>
           <ResponsiveContainer><BarChart layout="vertical" data={ch.status_distribution} margin={{ top: 0, right: 16, left: 8, bottom: 0 }}>
-            <CartesianGrid horizontal={false} stroke="#eef2f7" /><XAxis type="number" tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} /><YAxis type="category" dataKey="label" tick={AXIS} width={120} tickLine={false} axisLine={false} />
+            <CartesianGrid horizontal={false} stroke="var(--color-slate-100)" /><XAxis type="number" tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} /><YAxis type="category" dataKey="label" tick={AXIS} width={120} tickLine={false} axisLine={false} />
             <Tooltip {...tip} formatter={(v: any) => [v, 'Bookings']} />
             <Bar dataKey="count" radius={[0, 4, 4, 0]} maxBarSize={18}>{ch.status_distribution.map((s: any) => <Cell key={s.status} fill={STATUS_CHART[s.status as BookingStatus]} />)}</Bar>
           </BarChart></ResponsiveContainer>
@@ -110,7 +110,7 @@ export default function AdminDashboard() {
         <ChartCard title="Bookings by product (in range)" table={{ cols: ['Product', 'Bookings', 'With resource', 'Without resource'], rows: ch.product_distribution.map((p: any) => [p.product, p.count, p.with_resource, p.without_resource]) }}>
           {ch.product_distribution.length === 0 ? <Empty title="No bookings in range" /> : (
             <ResponsiveContainer><BarChart layout="vertical" data={ch.product_distribution} margin={{ top: 0, right: 16, left: 8, bottom: 0 }}>
-              <CartesianGrid horizontal={false} stroke="#eef2f7" /><XAxis type="number" tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} /><YAxis type="category" dataKey="product" tick={AXIS} width={170} tickLine={false} axisLine={false} />
+              <CartesianGrid horizontal={false} stroke="var(--color-slate-100)" /><XAxis type="number" tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} /><YAxis type="category" dataKey="product" tick={AXIS} width={170} tickLine={false} axisLine={false} />
               <Tooltip {...tip} formatter={(v: any, _n, p: any) => [`${v} (${p.payload.with_resource} with resource, ${p.payload.without_resource} without)`, 'Bookings']} />
               <Bar dataKey="count" fill={SERIES} radius={[0, 4, 4, 0]} maxBarSize={18} />
             </BarChart></ResponsiveContainer>
@@ -119,7 +119,7 @@ export default function AdminDashboard() {
         <ChartCard title="Bookings by product and implementation" table={{ cols: ['Product', 'Implementation', 'Bookings'], rows: ch.implementation_distribution.map((i: any) => [i.product, i.implementation, i.count]) }}>
           {ch.implementation_distribution.length === 0 ? <Empty title="No bookings in range" /> : (
             <ResponsiveContainer><BarChart layout="vertical" data={ch.implementation_distribution.slice(0, 12).map((i: any) => ({ ...i, label: `${i.product} · ${i.implementation}` }))} margin={{ top: 0, right: 16, left: 8, bottom: 0 }}>
-              <CartesianGrid horizontal={false} stroke="#eef2f7" /><XAxis type="number" tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} /><YAxis type="category" dataKey="label" tick={AXIS} width={220} tickLine={false} axisLine={false} />
+              <CartesianGrid horizontal={false} stroke="var(--color-slate-100)" /><XAxis type="number" tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} /><YAxis type="category" dataKey="label" tick={AXIS} width={220} tickLine={false} axisLine={false} />
               <Tooltip {...tip} formatter={(v: any) => [v, 'Bookings']} /><Bar dataKey="count" fill={SERIES} radius={[0, 4, 4, 0]} maxBarSize={16} />
             </BarChart></ResponsiveContainer>
           )}
@@ -129,7 +129,7 @@ export default function AdminDashboard() {
           <ChartCard title="Activity type distribution (active & completed bookings in range)" table={{ cols: ['Activity', 'Bookings'], rows: ch.activity_distribution.map((a: any) => [a.activity, a.count]) }}>
             {ch.activity_distribution.length === 0 ? <Empty title="No bookings in range" /> : (
               <ResponsiveContainer><BarChart layout="vertical" data={ch.activity_distribution} margin={{ top: 0, right: 16, left: 8, bottom: 0 }}>
-                <CartesianGrid horizontal={false} stroke="#eef2f7" /><XAxis type="number" tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} /><YAxis type="category" dataKey="activity" tick={AXIS} width={260} tickLine={false} axisLine={false} />
+                <CartesianGrid horizontal={false} stroke="var(--color-slate-100)" /><XAxis type="number" tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} /><YAxis type="category" dataKey="activity" tick={AXIS} width={260} tickLine={false} axisLine={false} />
                 <Tooltip {...tip} formatter={(v: any) => [v, 'Bookings']} /><Bar dataKey="count" fill={SERIES} radius={[0, 4, 4, 0]} maxBarSize={16} />
               </BarChart></ResponsiveContainer>
             )}
@@ -158,7 +158,7 @@ export default function AdminDashboard() {
 function ProductMatrix({ m }: { m: { months: string[]; rows: { product: string; counts: number[]; total: number }[] } }) {
   const msort = useSort(m.rows, { product: (r) => r.product, total: (r) => r.total, ...Object.fromEntries(m.months.map((_, i) => ['m' + i, (r: { counts: number[] }) => r.counts[i]])) })
   const max = Math.max(1, ...m.rows.flatMap((r) => r.counts))
-  const RAMP = ['#ffffff', '#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf']
+  const RAMP = ['var(--color-surface)', '#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf']
   const shade = (v: number) => (v === 0 ? RAMP[0] : RAMP[Math.min(RAMP.length - 1, 1 + Math.floor(((v - 1) / max) * (RAMP.length - 1)))])
   const totals = m.months.map((_, i) => m.rows.reduce((a, r) => a + r.counts[i], 0))
   return (
@@ -171,7 +171,7 @@ function ProductMatrix({ m }: { m: { months: string[]; rows: { product: string; 
           <tbody>
             {msort.sorted.map((r) => (
               <tr key={r.product}><th scope="row" className="pr-3 text-left font-medium whitespace-nowrap">{r.product}</th>
-                {r.counts.map((v, i) => <td key={i} title={`${r.product} · ${m.months[i]}: ${v}`} className={`min-w-9 rounded px-1 py-1.5 text-center tabular-nums ${v / max > 0.6 ? 'text-white' : 'text-slate-800'}`} style={{ background: shade(v) }}>{v || ''}</td>)}
+                {r.counts.map((v, i) => <td key={i} title={`${r.product} · ${m.months[i]}: ${v}`} className={`min-w-9 rounded px-1 py-1.5 text-center tabular-nums ${v / max > 0.6 ? 'text-white' : 'text-neutral-800'}`} style={{ background: shade(v) }}>{v || ''}</td>)}
                 <td className="pl-2 text-right font-semibold tabular-nums">{r.total}</td></tr>
             ))}
             <tr className="border-t"><th scope="row" className="pt-1 pr-3 text-left text-slate-500">All</th>{totals.map((t, i) => <td key={i} className="pt-1 text-center font-medium text-slate-600 tabular-nums">{t || ''}</td>)}<td className="pt-1 pl-2 text-right font-semibold tabular-nums">{totals.reduce((a, b) => a + b, 0)}</td></tr>

@@ -22,6 +22,8 @@ export interface User {
   resource_id?: string | null
   resource_name?: string | null
   is_lead?: boolean                       // resource users only: may open the read-only Team Calendar
+  ui_style?: 'A' | 'B' | null             // personal look; null = organisation default
+  ui_mode?: 'light' | 'dark' | 'system' | null
 }
 
 export type ReportType = 'V1' | 'Met'

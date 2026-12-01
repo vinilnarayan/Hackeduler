@@ -14,7 +14,7 @@ export default function BookingConfirmation() {
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="card p-6 text-center">
-        <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" />
+        <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600 dark:text-emerald-400" />
         <h1 className="mt-2 text-xl font-semibold">Booking request submitted</h1>
         <p className="text-sm text-slate-600">The OffSec team has been notified. The slot is reserved for you while the request is pending{b.expires_at ? ` (until ${fmtDateTime(b.expires_at)})` : ''}.</p>
         <div className="mt-4 rounded-md bg-slate-100 p-3"><div className="text-xs text-slate-500">Booking ID</div><div className="font-mono text-sm font-semibold break-all select-all">{b.id}</div></div>

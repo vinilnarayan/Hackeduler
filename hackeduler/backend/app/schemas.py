@@ -75,6 +75,8 @@ class UserOut(ORM):
     resource_id: uuid.UUID | None = None
     resource_name: str | None = None
     is_lead: bool = False
+    ui_style: str | None = None      # personal choice; null = organisation default
+    ui_mode: str | None = None
 
 
 class UserCreate(Strict):
@@ -572,6 +574,12 @@ class EmailLogOut(ORM):
     provider: str | None = None
     sent_at: datetime | None
     created_at: datetime
+
+
+class PreferencesIn(Strict):
+    """Personal look of the app. A field that is sent replaces the saved choice; null goes back to the organisation default."""
+    ui_style: Literal["A", "B"] | None = None
+    ui_mode: Literal["light", "dark", "system"] | None = None
 
 
 class SettingsUpdate(Strict):
