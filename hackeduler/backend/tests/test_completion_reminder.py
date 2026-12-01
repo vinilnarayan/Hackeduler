@@ -1,0 +1,97 @@
+"""Bookings are no longer completed automatically: the engineer gets a list of ended-but-open bookings and closes them."""
+import uuid
+from datetime import date, timedelta
+
+from sqlalchemy import select
+
+from app import worker
+from app.db import SessionLocal
+from app.models import AuditLog, Booking
+
+from .conftest import MON, PASSWORD, Api, booking_payload
+
+
+def _ended(admin, data, days_ago=3, week=0):
+    b = admin.post("/api/admin/bookings", json=booking_payload(data, start=MON + timedelta(days=7 * week))).json()
+    db = SessionLocal()
+    bk = db.get(Booking, uuid.UUID(b["id"]))
+    bk.start_date, bk.end_date = date.today() - timedelta(days=days_ago + 4), date.today() - timedelta(days=days_ago)
+    db.commit()
+    db.close()
+    return b
+
+
+def _eng(admin, data, email="eng1@test.local", idx=0):
+    admin.post("/api/admin/users", json={"email": email, "full_name": "Eng One", "password": PASSWORD, "role": "resource",
+                                         "resource_id": str(data["resources"][idx].id)})
+    return Api(email)
+
+
+def _status(bid):
+    db = SessionLocal()
+    s = db.get(Booking, uuid.UUID(bid)).status
+    db.close()
+    return s
+
+
+def test_worker_no_longer_completes_ended_bookings(admin, data):
+    b = _ended(admin, data)
+    assert "completed" not in worker.run_once()
+    assert _status(b["id"]) == "approved"
+    assert "completed" not in admin.post("/api/admin/jobs/run").json()
+    assert _status(b["id"]) == "approved"
+
+
+def test_engineer_sees_only_their_ended_open_bookings(admin, data):
+    mine = _ended(admin, data, 3)
+    future = admin.post("/api/admin/bookings", json=booking_payload(data, start=MON + timedelta(days=28))).json()   # not ended (2027)
+    eng = _eng(admin, data)
+    r = eng.get("/api/resource/pending-completion")
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["count"] == 1 and out["items"][0]["id"] == mine["id"] and out["items"][0]["days_ago"] == 3
+    assert future["id"] not in [x["id"] for x in out["items"]]
+    assert _eng(admin, data, "eng2@test.local", 1).get("/api/resource/pending-completion").json()["count"] == 0
+
+
+def test_engineer_marks_completed_audited_and_cannot_close_unfinished_or_foreign(admin, data):
+    b = _ended(admin, data)
+    future = admin.post("/api/admin/bookings", json=booking_payload(data, start=MON + timedelta(days=28))).json()
+    eng = _eng(admin, data)
+    stranger = _eng(admin, data, "eng2@test.local", 1)
+    assert stranger.post(f"/api/resource/bookings/{b['id']}/complete").status_code == 404
+    assert eng.post(f"/api/resource/bookings/{future['id']}/complete").status_code == 409   # has not ended yet
+    r = eng.post(f"/api/resource/bookings/{b['id']}/complete")
+    assert r.status_code == 200 and r.json()["status"] == "completed"
+    assert eng.post(f"/api/resource/bookings/{b['id']}/complete").status_code == 409        # already completed
+    assert eng.get("/api/resource/pending-completion").json()["count"] == 0
+    db = SessionLocal()
+    a = db.scalars(select(AuditLog).where(AuditLog.action == "booking.completed")).all()
+    db.close()
+    assert len(a) == 1 and a[0].new_value["status"] == "completed"
+    assert admin.get(f"/api/admin/bookings/{b['id']}").json()["status_history"][-1]["to_status"] == "completed"
+
+
+def test_mark_all_and_admin_can_close_any(admin, data):
+    one = _ended(admin, data, 2)
+    eng = _eng(admin, data)
+    assert eng.post("/api/resource/pending-completion/complete-all").json() == {"completed": 1}
+    assert _status(one["id"]) == "completed"
+    third = _ended(admin, data, 5, week=10)
+    assert admin.post(f"/api/admin/bookings/{third['id']}/complete").status_code == 200
+
+
+def test_today_activity_lists_only_todays_reservation_days(admin, data):
+    from app.models import BookingResourceLock
+    b = admin.post("/api/admin/bookings", json=booking_payload(data, start=MON)).json()
+    other = admin.post("/api/admin/bookings", json=booking_payload(data, start=MON + timedelta(days=28))).json()
+    db = SessionLocal()
+    for x in (b, other):
+        for l in db.scalars(select(BookingResourceLock).where(BookingResourceLock.booking_id == uuid.UUID(x["id"]))).all():
+            l.work_date = l.work_date - (MON - date.today()) if x is b else l.work_date
+    db.commit()
+    db.close()
+    eng = _eng(admin, data)
+    out = eng.get("/api/resource/today").json()
+    assert out["date"] == date.today().isoformat() and [i["id"] for i in out["items"]] == [b["id"]] and out["on_leave"] is None
+    assert _eng(admin, data, "eng2@test.local", 1).get("/api/resource/today").json()["items"] == []

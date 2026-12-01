@@ -41,6 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(async () => {
+    try { sessionStorage.removeItem('completion-reminder-shown'); sessionStorage.removeItem('today-reminder-shown') } catch { /* ignore */ }   // the reminder opens again at the next login
     let ssoLogout: string | null = null
     try {
       const r = await post<{ sso_logout_url?: string | null }>('/api/auth/logout')

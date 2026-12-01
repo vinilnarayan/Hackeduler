@@ -134,10 +134,10 @@ def test_resourceless_booking_without_date(admin, req1, data):
     # approve, then mark completed manually
     assert admin.post(f"/api/admin/bookings/{b['id']}/approve").json()["status"] == "approved"
     assert admin.post(f"/api/admin/bookings/{b['id']}/complete", json={"note": "Scan finished"}).json()["status"] == "completed"
-    # a resource booking can't be completed manually
+    # nothing completes bookings automatically any more, so an administrator can close a resource booking too
     rb = req1.post("/api/bookings", json=auto_payload(data)).json()
     admin.post(f"/api/admin/bookings/{rb['id']}/approve")
-    assert admin.post(f"/api/admin/bookings/{rb['id']}/complete").status_code == 409
+    assert admin.post(f"/api/admin/bookings/{rb['id']}/complete").status_code == 200
 
 
 def test_resourceless_booking_with_date_and_duration(admin, req1, data):

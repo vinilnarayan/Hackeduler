@@ -93,7 +93,7 @@ automatically on `./deploy.sh`.
 
 1. expires pending bookings past `expires_at` (releases locks, notifies the POC/requester, audits the change)
 2. deactivates resources whose scheduled **inactive-from** date has arrived
-3. marks approved bookings whose end date has passed as **Completed**
+3. (no longer marks bookings Completed: engineers and admins close them, see below)
 4. queues the **Activity initiation** email for approved bookings whose send date (start date minus the configured days) has arrived; once per start date
 5. delivers queued emails, with retry and backoff
 
@@ -291,4 +291,7 @@ Saving report details with **Report shared** ticked asks "Inform the POC?". **Ye
 ### Editing a booking in any status
 Administrators can edit every booking at any time (Bookings → open → Modify). Pending, approved and **completed** bookings can be edited in full (dates, activity, resources, details); a completed booking stays completed and every edit, in any status, sends the "Booking Updated" email. Rejected, cancelled and expired bookings hold no reservation, so only their details and product can be edited (the POC is emailed about that too). Every change needs a reason and is audited.
 
-**Postponed after it was completed?** A booking is marked *Completed* automatically the day after its end date. If you then move it to a date that has not passed, saving it **reopens** it as *Approved* (recorded in the status history and the audit log as `booking.reopened`), so the **Send / Resend initiation email** button comes back and the email goes out on schedule for the new date. A booking that was moved earlier but is still *Completed* with a future end date is reopened by opening **Modify**, entering a reason and saving (no other change is needed).
+**Postponed after it was completed?** A booking is marked *Completed* by the engineer (or an admin) once its end date has passed. If you then move it to a date that has not passed, saving it **reopens** it as *Approved* (recorded in the status history and the audit log as `booking.reopened`), so the **Send / Resend initiation email** button comes back and the email goes out on schedule for the new date. A booking that was moved earlier but is still *Completed* with a future end date is reopened by opening **Modify**, entering a reason and saving (no other change is needed).
+
+### Closing bookings, and the login reminders (engineers)
+Bookings are **not** completed automatically any more. When an engineer logs in, a popup shows **today's activity** (reminder only), then, if any of their approved bookings have ended, a popup lists them with **Mark as completed** (per booking) and **Mark all as completed**. **Remind me later** hides it until the next login; a banner stays on every engineer page until the list is empty. An engineer can close only their own booking after its end date; an administrator can close any approved booking (booking → Mark completed). Closing is audited and sends no email.
