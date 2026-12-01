@@ -14,7 +14,7 @@ function BookingList({ title, items, empty }: { title: string; items: Booking[];
       {items.length === 0 ? <Empty title={empty} /> : (
         <ul className="divide-y divide-slate-100">{items.map((b) => (
           <li key={b.id} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
-            <div className="min-w-0 flex-1"><div className="font-medium">{b.application_name} <span className="text-slate-500">v{b.application_version}</span></div><div className="text-xs text-slate-500">{b.activity_name}</div></div>
+            <div className="min-w-0 flex-1"><div className="font-medium">{b.application_name} <span className="text-slate-500">v{b.application_version}</span></div><div className="text-xs text-slate-500">{b.activity_name}</div><div className="font-mono text-[11px] break-all text-slate-500">{b.id}</div></div>
             <div className="text-xs whitespace-nowrap">{fmt(b.start_date)} – {fmt(b.end_date)}</div>
             <ReportLink shared={b.report_shared} type={b.report_type} url={b.report_url} />
           </li>

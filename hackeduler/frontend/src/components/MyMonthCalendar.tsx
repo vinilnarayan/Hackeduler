@@ -110,7 +110,7 @@ export function MyMonthCalendar() {
                     const b = data.bookings[id]
                     if (!b) return null
                     return (
-                      <button key={id} type="button" title={`${b.application_name} v${b.application_version} - ${b.activity_name}\n${b.start_date} to ${b.end_date}${b.report_shared ? `\nReport shared (${b.report_type})` : ''}`}
+                      <button key={id} type="button" title={`${b.application_name} v${b.application_version} - ${b.activity_name}\nBooking ID: ${b.id}\n${b.start_date} to ${b.end_date}${b.report_shared ? `\nReport shared (${b.report_type})` : ''}`}
                         onClick={(e) => { e.stopPropagation(); nav(`/assignments?booking=${id}`) }} className={`truncate rounded px-1 py-0.5 text-left font-medium ring-1 hover:brightness-95 ${colour(id)}`}>
                         {b.application_name}
                       </button>
@@ -196,7 +196,7 @@ function OwnTimeline({ data, name, colour, week, onPick, onOpen }: { data: Cal; 
               return (
                 <td key={d.date} colSpan={run.to - run.from + 1} data-date={d.date} className={`${base} py-0.5`} onClick={() => onPick(d.date)}>
                   {run.kind === 'booking' && b
-                    ? <button type="button" title={`${b.application_name} v${b.application_version} - ${b.activity_name}\n${b.start_date} to ${b.end_date}`} onClick={(e) => { e.stopPropagation(); onOpen(b.id) }}
+                    ? <button type="button" title={`${b.application_name} v${b.application_version} - ${b.activity_name}\nBooking ID: ${b.id}\n${b.start_date} to ${b.end_date}`} onClick={(e) => { e.stopPropagation(); onOpen(b.id) }}
                         className={`mx-0.5 block w-[calc(100%-4px)] truncate rounded px-1.5 py-1 text-left font-semibold ring-1 hover:brightness-95 ${colour(b.id)}`}>{b.application_name}{b.application_version ? ` v${b.application_version}` : ''}</button>
                     : <span className="mx-0.5 block truncate rounded bg-sky-200 px-1.5 py-1 font-semibold text-sky-900">Leave{d.leave?.leave_type ? ` · ${d.leave.leave_type}` : ''}</span>}
                 </td>
