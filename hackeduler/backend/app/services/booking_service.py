@@ -1178,7 +1178,12 @@ def modify(db: Session, admin: User, booking_id: uuid.UUID, changes: dict[str, A
     db.refresh(b)
     after = audit.booking_snapshot(b)
     changed = {k for k in set(after) | set(before) if before.get(k) != after.get(k)} - {"version", "needs_review", "is_force_allocated", "resource_code"}
-    if not changed and not forced:
+    # A completed booking whose (new) end date is today or later is live again: an administrator who moved it to a
+    # future date gets it back as APPROVED, so it shows its actions again (e.g. Send initiation email) and is no
+    # longer auto-completed. Saving it once more, with a reason, also reopens a booking that was moved earlier.
+    reopen = (not as_resource and b.status == BookingStatus.COMPLETED and b.end_date is not None
+              and b.end_date >= settings_service.org_today(db))
+    if not changed and not forced and not reopen:
         raise bad_request("No changes were supplied.", "no_changes")
     b.version += 1
 
@@ -1202,6 +1207,10 @@ def modify(db: Session, admin: User, booking_id: uuid.UUID, changes: dict[str, A
                  previous=before, new=audit.booking_snapshot(b), reason=reason)
     if forced and plan is not None:
         _record_force(db, admin, b, plan, force, plan.issues, previous_allocation=old_alloc)
+    if reopen:
+        _set_status(db, b, BookingStatus.APPROVED, admin, "Rescheduled to a date that has not passed; booking reopened")
+        audit.record(db, "booking.reopened", admin, entity_type="booking", entity_id=b.id, booking_id=b.id,
+                     previous={"status": BookingStatus.COMPLETED}, new={"status": BookingStatus.APPROVED}, reason=reason)
 
     if changed:      # every change to a booking, in any status, is emailed to the POC / requester (engineers in Cc)
         labels = {"resource_id": "Resource", "start_date": "Start date", "end_date": "End date",

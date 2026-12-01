@@ -290,3 +290,5 @@ Saving report details with **Report shared** ticked asks "Inform the POC?". **Ye
 
 ### Editing a booking in any status
 Administrators can edit every booking at any time (Bookings → open → Modify). Pending, approved and **completed** bookings can be edited in full (dates, activity, resources, details); a completed booking stays completed and every edit, in any status, sends the "Booking Updated" email. Rejected, cancelled and expired bookings hold no reservation, so only their details and product can be edited (the POC is emailed about that too). Every change needs a reason and is audited.
+
+**Postponed after it was completed?** A booking is marked *Completed* automatically the day after its end date. If you then move it to a date that has not passed, saving it **reopens** it as *Approved* (recorded in the status history and the audit log as `booking.reopened`), so the **Send / Resend initiation email** button comes back and the email goes out on schedule for the new date. A booking that was moved earlier but is still *Completed* with a future end date is reopened by opening **Modify**, entering a reason and saving (no other change is needed).
