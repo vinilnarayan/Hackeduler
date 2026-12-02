@@ -242,3 +242,6 @@ Admin-only per-booking decision (`suitable_to_scan`: true, false, or null = not 
 
 ### My Bookings includes POC bookings
 `GET /api/bookings/mine?scope=mine` returns bookings I made **plus** bookings whose POC email list contains my login email (case-insensitive; comma, semicolon or space separated). Each row has `is_mine` (I am the requester) and `is_poc` (I am only the POC). A POC may open the booking and its history, and may `POST /api/bookings/{id}/cancel` (when direct cancel of pending bookings is on) and `POST /api/bookings/{id}/change-requests`; they cannot edit details. Anyone else still gets 404.
+
+### Engineer names in My Bookings
+`GET /api/bookings/mine` and `GET /api/bookings/{id}` add `resource_names` (the engineers' names, primary resource first, then extra resources) once a booking is no longer pending; while pending it is `[]` and only the anonymous `resource_display_name` ("Resource 01") is shown. Visible to the requester, a POC and product colleagues viewing the booking. Engineer emails and the calendar/availability endpoints stay anonymous.

@@ -16,11 +16,16 @@ const TABS: { key: '' | BookingStatus; label: string }[] = [
   { key: 'completed', label: 'Completed' }, { key: 'rejected', label: 'Rejected' }, { key: 'cancelled', label: 'Cancelled' }, { key: 'expired', label: 'Expired' },
 ]
 
+/** The engineer's name once the booking is no longer pending; the anonymous "Resource NN" before that. */
+const resourceLabel = (b: Booking) => (b.resource_names?.length ? b.resource_names.join(', ') : b.resource_display_name)
+/** Finished bookings that hold no reservation: shown in grey. */
+const isReleased = (b: Booking) => b.status === 'cancelled' || b.status === 'rejected' || b.status === 'expired'
+
 /** Everything visible in a row, as one lowercase string, so the search box matches any column. */
 const searchText = (b: Booking) => [
   b.application_name, b.id, b.application_version, b.is_mine ? 'You' : b.requester_name, b.is_poc ? 'POC' : 'Requester', b.product_name, b.implementation_name,
   b.activity_name, b.duration_days ? `${b.duration_days} working days` : '', b.pci_dss_scope ? 'PCI scope' : 'Not in scope',
-  b.requires_resource ? b.resource_display_name : 'Not required',
+  b.requires_resource ? resourceLabel(b) : 'Not required',
   b.start_date ? `${fmt(b.start_date)} – ${fmt(b.end_date)} ${b.start_date} ${b.end_date ?? ''}` : 'Date flexible',
   STATUS_LABELS[b.status], b.pending_change_request ? 'Change requested' : '',
   b.report_shared ? `Shared ${b.report_type === 'Met' ? 'Met Report' : 'Not Met Report'}` : 'Not shared', fmtDateTime(b.submitted_at),
@@ -69,8 +74,8 @@ export default function MyBookings() {
                   <td className="td text-xs">{b.implementation_name ?? '—'}</td>
                   <td className="td">{b.activity_name}{b.duration_days ? <div className="text-xs text-slate-500">{b.duration_days} working days</div> : null}</td>
                   <td className="td">{b.pci_dss_scope ? <Pill className="bg-amber-100 text-amber-800">PCI</Pill> : <span className="text-xs text-slate-500">Not in scope</span>}</td>
-                  <td className="td">{b.requires_resource ? b.resource_display_name : <span className="text-xs text-slate-500">Not required</span>}</td>
-                  <td className="td whitespace-nowrap">{b.start_date ? <>{fmt(b.start_date)} – {fmt(b.end_date)}</> : <span className="text-xs text-slate-500">Date flexible</span>}</td>
+                  <td className={`td ${isReleased(b) ? 'text-slate-400' : ''}`}>{b.requires_resource ? (resourceLabel(b) ?? '—') : <span className="text-xs text-slate-500">Not required</span>}</td>
+                  <td className={`td whitespace-nowrap ${isReleased(b) ? 'text-slate-400' : ''}`}>{b.start_date ? <>{fmt(b.start_date)} – {fmt(b.end_date)}</> : <span className="text-xs text-slate-500">Date flexible</span>}</td>
                   <td className="td"><StatusBadge status={b.status} />{b.pending_change_request && <div className="mt-1 text-xs text-amber-700">Change requested</div>}</td>
                   <td className="td"><ReportLink shared={b.report_shared} type={b.report_type} url={b.report_url} /></td>
                   <td className="td text-xs text-slate-500">{fmtDateTime(b.submitted_at)}</td>
@@ -118,7 +123,7 @@ function BookingDetail({ booking: b, onClose, onChanged }: { booking: Booking; o
       </> : undefined}>
       <div className="space-y-4">
         <KV items={[
-          ['Booking ID', <span className="font-mono text-xs break-all">{b.id}</span>], ['Resource', b.requires_resource ? b.resource_display_name : 'Not required'],
+          ['Booking ID', <span className="font-mono text-xs break-all">{b.id}</span>], ['Resource', b.requires_resource ? <span className={isReleased(b) ? 'text-slate-400' : ''}>{resourceLabel(b) ?? '—'}</span> : 'Not required'],
           ['Activity', b.duration_days ? `${b.activity_name} (${b.duration_days} working days)` : b.activity_name], ['Application version', b.application_version],
           ['Product', b.product_name ?? '—'], ['Implementation', b.implementation_name ?? '—'],
           ...(!b.is_mine ? [['Requested by', b.requester_name ?? '—'] as [string, string]] : []),

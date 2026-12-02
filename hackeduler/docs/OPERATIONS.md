@@ -310,3 +310,6 @@ Approving a booking now asks the admin Yes/No (required). Manual allocation has 
 
 ## My Bookings: bookings where I am the POC
 The requester's My Bookings tab lists bookings they made and bookings that name their login email in the POC list. A "My role" column shows Requester or POC. A POC can request cancel/reschedule like the requester. No migration; nothing is emailed differently.
+
+## My Bookings shows the engineer's name
+Outside pending, the requester's My Bookings table and detail show the engineer's name instead of "Resource NN". Cancelled, rejected and expired bookings keep the name and dates in grey. Calendars and the booking form stay anonymous. No migration.

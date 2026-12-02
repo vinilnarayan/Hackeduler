@@ -430,6 +430,7 @@ class BookingRequesterOut(BaseModel):
     requires_resource: bool = True
     resource_id: uuid.UUID | None
     resource_display_name: str | None
+    resource_names: list[str] = Field(default_factory=list)   # engineers' names; only set on the requester's own My Bookings views, never while pending
     start_date: date | None
     end_date: date | None
     product_id: uuid.UUID | None = None
@@ -481,14 +482,17 @@ class BookingAdminOut(BookingRequesterOut):
     initiation_email: dict | None = None   # state / schedule; filled on the booking detail only
 
 
-def booking_requester_out(b, pending_cr=None, viewer_id=None, viewer_email=None) -> BookingRequesterOut:
+def booking_requester_out(b, pending_cr=None, viewer_id=None, viewer_email=None, show_engineers=False) -> BookingRequesterOut:
     """``viewer_id`` set => a product colleague may be viewing: flag ownership, show the requester's name only."""
     mine = viewer_id is None or b.requester_id == viewer_id
+    names: list[str] = []
+    if show_engineers and b.status != BookingStatus.PENDING:
+        names = [r.engineer_name or r.display_name for r in ([b.resource] if b.resource else []) + list(b.extra_resources)]
     return BookingRequesterOut(
         id=b.id, application_name=b.application_name, application_version=b.application_version,
         activity_type_id=b.activity_type_id, activity_name=b.activity_name_snapshot, duration_days=b.duration_days,
         additional_days=b.additional_days, pci_dss_scope=b.pci_dss_scope, requires_resource=b.requires_resource,
-        resource_id=b.resource_id, resource_display_name=b.resource.display_name if b.resource else None,
+        resource_id=b.resource_id, resource_display_name=b.resource.display_name if b.resource else None, resource_names=names,
         start_date=b.start_date, end_date=b.end_date,
         product_id=b.product_id, product_name=b.product.name if b.product else None,
         implementation_id=b.implementation_id, implementation_name=b.implementation.name if b.implementation else None,
