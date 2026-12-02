@@ -38,7 +38,7 @@ from ..models import (
     SecurityResource,
     User,
 )
-from ..emailutil import split_emails
+from ..emailutil import email_in_list, split_emails
 from . import audit, conflicts, initiation, notifications, settings_service
 from .availability import (
     UNAVAILABLE_MESSAGE,
@@ -938,7 +938,7 @@ def cancel(db: Session, actor: User, booking_id: uuid.UUID, reason: str) -> Book
     reason = _clean_text(reason, "Cancellation reason", max_len=2000)
     b = lock_booking(db, booking_id)
     if not actor.is_admin:
-        if b.requester_id != actor.id:
+        if b.requester_id != actor.id and not email_in_list(actor.email, b.poc_email):
             raise not_found("Booking")  # do not reveal existence of other requesters' bookings
         if b.status != BookingStatus.PENDING or not settings_service.get_setting(db, "requester_direct_cancel_pending"):
             raise forbidden("This booking can only be cancelled by an administrator. Submit a cancellation request instead.")
@@ -1278,7 +1278,7 @@ def request_change(db: Session, actor: User, booking_id: uuid.UUID, request_type
                    proposed_start: date | None = None, proposed_resource_id: uuid.UUID | None = None) -> dict:
     reason = _clean_text(reason, "Reason", max_len=2000)
     b = lock_booking(db, booking_id)
-    if b.requester_id != actor.id and not actor.is_admin:
+    if b.requester_id != actor.id and not email_in_list(actor.email, b.poc_email) and not actor.is_admin:
         raise not_found("Booking")
     if b.status not in BookingStatus.ACTIVE:
         raise conflict("Only pending or approved bookings can be changed.", "invalid_state")

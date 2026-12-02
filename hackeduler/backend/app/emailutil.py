@@ -31,3 +31,9 @@ def normalize_poc_emails(value: str) -> str:
         if addr.lower() not in (o.lower() for o in out):
             out.append(addr)
     return ", ".join(out)
+
+
+def email_in_list(email: str | None, value: str | None) -> bool:
+    """True if ``email`` is one of the addresses in a stored POC list (case-insensitive)."""
+    mine = (email or "").strip().lower()
+    return bool(mine) and mine in {a.lower() for a in split_emails(value)}

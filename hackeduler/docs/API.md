@@ -239,3 +239,6 @@ accepts `remove_password` and `unlink_sso`.
 
 ### Suitable to scan
 Admin-only per-booking decision (`suitable_to_scan`: true, false, or null = not decided). Set when approving (required), at manual allocation (`POST /api/admin/bookings` field `suitable_to_scan`, default false), or later via PATCH. `GET /api/admin/bookings` and the CSV/Excel exports accept `scan=yes|no|none` and sort key `scan`; exports have a "Suitable to Scan" column. Requesters and engineers never see it.
+
+### My Bookings includes POC bookings
+`GET /api/bookings/mine?scope=mine` returns bookings I made **plus** bookings whose POC email list contains my login email (case-insensitive; comma, semicolon or space separated). Each row has `is_mine` (I am the requester) and `is_poc` (I am only the POC). A POC may open the booking and its history, and may `POST /api/bookings/{id}/cancel` (when direct cancel of pending bookings is on) and `POST /api/bookings/{id}/change-requests`; they cannot edit details. Anyone else still gets 404.
