@@ -16,7 +16,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from .emailutil import normalize_poc_emails
+from .emailutil import email_in_list, normalize_poc_emails
 from .models import BookingStatus
 
 
@@ -437,6 +437,7 @@ class BookingRequesterOut(BaseModel):
     implementation_id: uuid.UUID | None = None
     implementation_name: str | None = None
     is_mine: bool = True
+    is_poc: bool = False
     requester_name: str | None = None
     poc_name: str
     poc_email: str
@@ -480,7 +481,7 @@ class BookingAdminOut(BookingRequesterOut):
     initiation_email: dict | None = None   # state / schedule; filled on the booking detail only
 
 
-def booking_requester_out(b, pending_cr=None, viewer_id=None) -> BookingRequesterOut:
+def booking_requester_out(b, pending_cr=None, viewer_id=None, viewer_email=None) -> BookingRequesterOut:
     """``viewer_id`` set => a product colleague may be viewing: flag ownership, show the requester's name only."""
     mine = viewer_id is None or b.requester_id == viewer_id
     return BookingRequesterOut(
@@ -491,7 +492,7 @@ def booking_requester_out(b, pending_cr=None, viewer_id=None) -> BookingRequeste
         start_date=b.start_date, end_date=b.end_date,
         product_id=b.product_id, product_name=b.product.name if b.product else None,
         implementation_id=b.implementation_id, implementation_name=b.implementation.name if b.implementation else None,
-        is_mine=mine, requester_name=b.requester.full_name if b.requester else None,
+        is_mine=mine, is_poc=(not mine) and email_in_list(viewer_email, b.poc_email), requester_name=b.requester.full_name if b.requester else None,
         poc_name=b.poc_name, poc_email=b.poc_email, additional_comments=b.additional_comments, status=b.status,
         status_label=BookingStatus.LABELS[b.status], submitted_at=b.submitted_at, expires_at=b.expires_at,
         rejection_reason=b.rejection_reason, cancellation_reason=b.cancellation_reason,

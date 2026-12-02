@@ -9,8 +9,9 @@ import uuid
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import any_, func, or_, select
 from sqlalchemy.orm import Session
+from ..emailutil import email_in_list
 
 from ..db import get_db
 from ..deps import get_requester_user
@@ -45,26 +46,37 @@ from .common import commit, parse_range
 router = APIRouter(prefix="/api", tags=["requester"])
 
 
+def _poc_clause(user: User):
+    """SQL: my login email is one of the addresses in the booking's POC list (case-insensitive)."""
+    emails = func.string_to_array(func.regexp_replace(func.lower(Booking.poc_email), r"[;\s]+", ",", "g"), ",")
+    return func.lower(user.email) == any_(emails)
+
+
+def _mine_clause(user: User):
+    """Bookings in "My bookings": created by me, or I am in the POC list."""
+    return or_(Booking.requester_id == user.id, _poc_clause(user))
+
+
 def _visible(user: User):
-    """Bookings a requester may SEE: their own, plus bookings of any of their products."""
+    """Bookings a requester may SEE: their own, ones naming them as POC, plus bookings of any of their products."""
     if user.product_ids:
-        return or_(Booking.requester_id == user.id, Booking.product_id.in_(user.product_ids))
-    return Booking.requester_id == user.id
+        return or_(_mine_clause(user), Booking.product_id.in_(user.product_ids))
+    return _mine_clause(user)
 
 
 def _visible_booking(db: Session, user: User, booking_id: uuid.UUID) -> Booking:
     b = db.get(Booking, booking_id)
     # 404 (not 403) so the existence of other bookings is not disclosed (IDOR protection)
-    if b is None or not (b.requester_id == user.id or (b.product_id is not None and b.product_id in user.product_ids)):
+    if b is None or not (b.requester_id == user.id or email_in_list(user.email, b.poc_email) or (b.product_id is not None and b.product_id in user.product_ids)):
         raise not_found("Booking")
     return b
 
 
 def _own_booking(db: Session, user: User, booking_id: uuid.UUID) -> Booking:
-    """Bookings a requester may CHANGE: only their own. Product colleagues get 403, others 404."""
+    """Bookings a requester may CHANGE: ones they made, or ones that name them as POC. Product colleagues get 403, others 404."""
     b = _visible_booking(db, user, booking_id)
-    if b.requester_id != user.id:
-        raise forbidden("Only the person who made this booking can cancel it or request changes.")
+    if b.requester_id != user.id and not email_in_list(user.email, b.poc_email):
+        raise forbidden("Only the person who made this booking, or its POC, can cancel it or request changes.")
     return b
 
 
@@ -182,8 +194,8 @@ def my_bookings(status: str | None = None, q: str | None = Query(default=None, m
                 scope: str = Query(default="mine", pattern="^(mine|product)$"),
                 implementation_id: uuid.UUID | None = None,
                 db: Session = Depends(get_db), user: User = Depends(get_requester_user)):
-    """scope=mine: my own bookings. scope=product: every booking of my products (read-only for others' bookings)."""
-    stmt = select(Booking).where(_visible(user) if scope == "product" else Booking.requester_id == user.id)
+    """scope=mine: bookings I made plus bookings where I am in the POC list. scope=product: every booking of my products (read-only for others' bookings)."""
+    stmt = select(Booking).where(_visible(user) if scope == "product" else _mine_clause(user))
     if implementation_id:
         stmt = stmt.where(Booking.implementation_id == implementation_id)
     if status:
@@ -193,13 +205,13 @@ def my_bookings(status: str | None = None, q: str | None = Query(default=None, m
     if q:
         stmt = stmt.where(or_(Booking.application_name.ilike(f"%{q}%"), Booking.application_version.ilike(f"%{q}%")))
     rows = db.scalars(stmt.order_by(Booking.submitted_at.desc()).limit(500)).unique().all()
-    return [booking_requester_out(b, _pending_cr(db, b.id), viewer_id=user.id) for b in rows]
+    return [booking_requester_out(b, _pending_cr(db, b.id), viewer_id=user.id, viewer_email=user.email) for b in rows]
 
 
 @router.get("/bookings/{booking_id}")
 def get_my_booking(booking_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(get_requester_user)):
     b = _visible_booking(db, user, booking_id)
-    return booking_requester_out(b, _pending_cr(db, b.id), viewer_id=user.id)
+    return booking_requester_out(b, _pending_cr(db, b.id), viewer_id=user.id, viewer_email=user.email)
 
 
 @router.get("/bookings/{booking_id}/history")

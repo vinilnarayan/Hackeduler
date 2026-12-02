@@ -149,6 +149,7 @@ export interface Booking {
   implementation_id: string | null
   implementation_name: string | null
   is_mine: boolean
+  is_poc?: boolean
   requester_name: string | null
   poc_name: string
   poc_email: string

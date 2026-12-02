@@ -18,7 +18,7 @@ const TABS: { key: '' | BookingStatus; label: string }[] = [
 
 /** Everything visible in a row, as one lowercase string, so the search box matches any column. */
 const searchText = (b: Booking) => [
-  b.application_name, b.id, b.application_version, b.is_mine ? 'You' : b.requester_name, b.product_name, b.implementation_name,
+  b.application_name, b.id, b.application_version, b.is_mine ? 'You' : b.requester_name, b.is_poc ? 'POC' : 'Requester', b.product_name, b.implementation_name,
   b.activity_name, b.duration_days ? `${b.duration_days} working days` : '', b.pci_dss_scope ? 'PCI scope' : 'Not in scope',
   b.requires_resource ? b.resource_display_name : 'Not required',
   b.start_date ? `${fmt(b.start_date)} – ${fmt(b.end_date)} ${b.start_date} ${b.end_date ?? ''}` : 'Date flexible',
@@ -40,10 +40,10 @@ export default function MyBookings() {
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean)
     return terms.length ? (data ?? []).filter((b) => { const t = searchText(b); return terms.every((x) => t.includes(x)) }) : (data ?? [])
   }, [data, q])
-  const tbl = useSort(shown, { app: (b) => b.application_name, version: (b) => b.application_version, by: (b) => b.requester_name, product: (b) => b.product_name, impl: (b) => b.implementation_name, activity: (b) => b.activity_name, pci: (b) => (b.pci_dss_scope ? 1 : 0), resource: (b) => b.resource_display_name, dates: (b) => b.start_date, status: (b) => b.status, report: (b) => (b.report_shared ? (b.report_type ?? 'Shared') : ''), submitted: (b) => b.submitted_at })
+  const tbl = useSort(shown, { app: (b) => b.application_name, version: (b) => b.application_version, by: (b) => b.requester_name, role: (b) => (b.is_poc ? 'POC' : b.is_mine ? 'Requester' : ''), product: (b) => b.product_name, impl: (b) => b.implementation_name, activity: (b) => b.activity_name, pci: (b) => (b.pci_dss_scope ? 1 : 0), resource: (b) => b.resource_display_name, dates: (b) => b.start_date, status: (b) => b.status, report: (b) => (b.report_shared ? (b.report_type ?? 'Shared') : ''), submitted: (b) => b.submitted_at })
   return (
     <div>
-      <PageHeader title="My Bookings" subtitle={user?.product_name ? `Your own requests, or every booking of ${manyProducts ? 'your products' : user.product_name}. Only the person who made a booking can change it.` : 'Your own booking requests.'}
+      <PageHeader title="My Bookings" subtitle={user?.product_name ? `Bookings you made, bookings where you are the POC, or every booking of ${manyProducts ? 'your products' : user.product_name}. Only the requester or the POC can change a booking.` : 'Bookings you made, and bookings where you are the POC.'}
         actions={user?.product_name ? (
           <div className="flex rounded-md border border-slate-300 bg-surface p-0.5" role="tablist" aria-label="Scope">
             {([['mine', 'My bookings'], ['product', manyProducts ? `${productLabel} bookings` : `${user.product_name} bookings`]] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={scope === k} onClick={() => setScope(k)} className={`rounded px-3 py-1 text-sm ${scope === k ? 'bg-accent text-accent-on' : 'text-slate-600 hover:bg-slate-100'}`}>{l}</button>)}
@@ -57,13 +57,14 @@ export default function MyBookings() {
       <div className="card overflow-x-auto">
         {error ? <ErrorState message={error} onRetry={reload} /> : loading && !data ? <Spinner /> : !data?.length ? <Empty title="No bookings found" hint="Create a new booking request from the calendar." /> : !shown.length ? <Empty title="No bookings match your search" /> : (
           <table className="min-w-full divide-y divide-slate-200">
-            <thead className="bg-slate-50"><tr><SortTh label="Application" k="app" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Version" k="version" sort={tbl.sort} onToggle={tbl.toggle} />{scope === 'product' && <SortTh label="Requested by" k="by" sort={tbl.sort} onToggle={tbl.toggle} />}{manyProducts && <SortTh label="Product" k="product" sort={tbl.sort} onToggle={tbl.toggle} />}<SortTh label="Implementation" k="impl" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Activity" k="activity" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="PCI scope" k="pci" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Resource" k="resource" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Dates" k="dates" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Status" k="status" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Report" k="report" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Submitted" k="submitted" sort={tbl.sort} onToggle={tbl.toggle} /></tr></thead>
+            <thead className="bg-slate-50"><tr><SortTh label="Application" k="app" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Version" k="version" sort={tbl.sort} onToggle={tbl.toggle} />{<SortTh label="My role" k="role" sort={tbl.sort} onToggle={tbl.toggle} />}<SortTh label="Requested by" k="by" sort={tbl.sort} onToggle={tbl.toggle} />{manyProducts && <SortTh label="Product" k="product" sort={tbl.sort} onToggle={tbl.toggle} />}<SortTh label="Implementation" k="impl" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Activity" k="activity" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="PCI scope" k="pci" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Resource" k="resource" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Dates" k="dates" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Status" k="status" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Report" k="report" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Submitted" k="submitted" sort={tbl.sort} onToggle={tbl.toggle} /></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {tbl.sorted.map((b) => (
                 <tr key={b.id} className="cursor-pointer hover:bg-slate-50" tabIndex={0} onClick={() => setSel(b)} onKeyDown={(e) => e.key === 'Enter' && setSel(b)}>
                   <td className="td"><div className="font-medium">{b.application_name}</div><div className="text-xs text-slate-500"><span className="font-mono break-all">{b.id}</span></div></td>
                   <td className="td whitespace-nowrap">{b.application_version}</td>
-                  {scope === 'product' && <td className="td text-xs">{b.is_mine ? 'You' : b.requester_name}</td>}
+                  <td className="td text-xs">{b.is_poc ? <Pill className="bg-accent-50 text-accent-700">POC</Pill> : b.is_mine ? <Pill className="bg-slate-100 text-slate-600">Requester</Pill> : <span className="text-slate-400">—</span>}</td>
+                  <td className="td text-xs">{b.is_mine ? 'You' : b.requester_name}</td>
                   {manyProducts && <td className="td text-xs">{b.product_name ?? '—'}</td>}
                   <td className="td text-xs">{b.implementation_name ?? '—'}</td>
                   <td className="td">{b.activity_name}{b.duration_days ? <div className="text-xs text-slate-500">{b.duration_days} working days</div> : null}</td>
@@ -110,8 +111,8 @@ function BookingDetail({ booking: b, onClose, onChanged }: { booking: Booking; o
   }
 
   return (
-    <Modal open onClose={onClose} size="lg" title={<span>{b.application_name} <span className="ml-1 align-middle"><StatusBadge status={b.status} /></span></span>}
-      footer={active && b.is_mine && !b.pending_change_request ? <>
+    <Modal open onClose={onClose} size="lg" title={<span>{b.application_name} <span className="ml-1 align-middle"><StatusBadge status={b.status} /></span>{b.is_poc && <Pill className="ml-2 bg-accent-50 text-accent-700">You are the POC</Pill>}</span>}
+      footer={active && (b.is_mine || b.is_poc) && !b.pending_change_request ? <>
         {directCancel ? <button className="btn-danger" onClick={() => setMode('cancel')}>Cancel request</button> : <button className="btn-secondary" onClick={() => setMode('cancel')}>Request cancellation</button>}
         <button className="btn-secondary" onClick={() => setMode('reschedule')}>Request reschedule</button>
       </> : undefined}>

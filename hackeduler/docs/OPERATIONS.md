@@ -307,3 +307,6 @@ Bookings are **not** completed automatically any more. When an engineer logs in,
 
 ## Suitable to scan
 Approving a booking now asks the admin Yes/No (required). Manual allocation has a "Suitable to scan" tick box (unticked = No). The value shows in the admin Bookings list (with a filter), the booking detail and the exports, and can be changed from Modify. Migration 0027 adds the nullable column; existing bookings stay "Not decided". Run `./deploy.sh` to apply it.
+
+## My Bookings: bookings where I am the POC
+The requester's My Bookings tab lists bookings they made and bookings that name their login email in the POC list. A "My role" column shows Requester or POC. A POC can request cancel/reschedule like the requester. No migration; nothing is emailed differently.
