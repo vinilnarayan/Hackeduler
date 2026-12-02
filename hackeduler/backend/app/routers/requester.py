@@ -205,13 +205,13 @@ def my_bookings(status: str | None = None, q: str | None = Query(default=None, m
     if q:
         stmt = stmt.where(or_(Booking.application_name.ilike(f"%{q}%"), Booking.application_version.ilike(f"%{q}%")))
     rows = db.scalars(stmt.order_by(Booking.submitted_at.desc()).limit(500)).unique().all()
-    return [booking_requester_out(b, _pending_cr(db, b.id), viewer_id=user.id, viewer_email=user.email) for b in rows]
+    return [booking_requester_out(b, _pending_cr(db, b.id), viewer_id=user.id, viewer_email=user.email, show_engineers=True) for b in rows]
 
 
 @router.get("/bookings/{booking_id}")
 def get_my_booking(booking_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(get_requester_user)):
     b = _visible_booking(db, user, booking_id)
-    return booking_requester_out(b, _pending_cr(db, b.id), viewer_id=user.id, viewer_email=user.email)
+    return booking_requester_out(b, _pending_cr(db, b.id), viewer_id=user.id, viewer_email=user.email, show_engineers=True)
 
 
 @router.get("/bookings/{booking_id}/history")
