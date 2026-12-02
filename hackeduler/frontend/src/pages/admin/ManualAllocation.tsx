@@ -23,7 +23,7 @@ export default function ManualAllocation() {
     resource_id: sp.get('resource') ?? '', activity_type_id: '', start_date: sp.get('start') ?? '', additional_days: 0,
     duration_mode: 'activity' as 'activity' | 'duration', duration_days: 1, end_date: '',
     application_name: '', application_version: '', pci: 'no', poc_name: '', poc_email: '', additional_comments: '', reason: '',
-    product_id: '', implementation_id: '',
+    product_id: '', implementation_id: '', scan: false,
   })
   const [check, setCheck] = useState<AvailabilityResult | null>(null)
   const [range, setRange] = useState<RangeResult | null>(null)
@@ -85,7 +85,7 @@ export default function ManualAllocation() {
     additional_resources: needsRes && f.resource_id ? extras.map((id) => ({
       resource_id: id, ...(slice[id]?.start_date ? { start_date: slice[id].start_date } : {}),
       ...(Number(slice[id]?.working_days) > 0 ? { working_days: Number(slice[id].working_days) } : {}) })) : [], application_name: f.application_name, application_version: f.application_version,
-    pci_dss_scope: f.pci === 'yes', poc_name: f.poc_name, poc_email: f.poc_email, additional_comments: f.additional_comments || null,
+    pci_dss_scope: f.pci === 'yes', suitable_to_scan: f.scan, poc_name: f.poc_name, poc_email: f.poc_email, additional_comments: f.additional_comments || null,
     reason: f.reason || null, ...(fp ? { force: fp } : {}),
   })
   const prod = products.data?.find((p) => p.id === f.product_id)
@@ -183,6 +183,10 @@ export default function ManualAllocation() {
           <Field label="Product" htmlFor="m-prod"><select id="m-prod" className="input" value={f.product_id} onChange={(e) => setF({ ...f, product_id: e.target.value, implementation_id: '' })}><option value="">— None —</option>{products.data?.filter((p) => p.is_active).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
           <Field label="Implementation" htmlFor="m-impl"><select id="m-impl" className="input" value={f.implementation_id} disabled={!prod} onChange={s('implementation_id')}><option value="">— None —</option>{prod?.implementations.filter((i) => i.is_active).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></Field>
         </div>
+        <label className="flex items-start gap-3 rounded-lg border border-accent-200 bg-accent-50 p-3 text-sm" htmlFor="m-scan">
+          <input id="m-scan" type="checkbox" className="mt-0.5 h-4 w-4" checked={f.scan} onChange={(e) => setF({ ...f, scan: e.target.checked })} />
+          <span><span className="font-medium">Suitable to scan</span><span className="block text-slate-600">This booking is approved straight away, so decide here. Tick if it can be scanned; leave unticked for "Not suitable". You can change it later from the booking.</span></span>
+        </label>
         <Field label="Reason / justification" htmlFor="m-r" hint="Recorded in the audit trail."><textarea id="m-r" className="input min-h-16" value={f.reason} onChange={s('reason')} /></Field>
         <div className="flex justify-end"><button className="btn-primary" disabled={!valid || busy}>{busy ? 'Saving…' : 'Create booking'}</button></div>
       </form>

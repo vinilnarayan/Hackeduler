@@ -39,7 +39,7 @@ def test_welcome_template_is_editable(admin):
 def test_engineer_emailed_when_booking_approved(req1, admin, data):
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
     assert _mails("booking_confirmed_engineer") == []          # pending: nothing yet
-    assert admin.post(f"/api/admin/bookings/{b['id']}/approve").status_code == 200
+    assert admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True}).status_code == 200
     (m,) = _mails("booking_confirmed_engineer")
     assert m.recipient == "eng1@offsec.local" and "Secret Engineer 1" in m.body and "Customer Portal" in m.body
 
@@ -60,5 +60,5 @@ def test_engineer_without_email_is_skipped(admin, data):
 
 def test_engineer_name_not_leaked_to_poc_email(req1, admin, data):
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
-    admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     assert all("Secret Engineer" not in m.body for m in _mails("booking_approved_poc"))

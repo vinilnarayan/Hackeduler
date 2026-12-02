@@ -69,7 +69,7 @@ def test_report_sharing_and_visibility_to_everyone(admin, req1, data):
     _make_resource_user(admin, data["resources"][0])
     eng = Api("eng1@test.local")
     assert eng.get("/api/resource/bookings").json()["total"] == 0          # pending: not assigned yet
-    assert admin.post(f"/api/admin/bookings/{bid}/approve", json={}).status_code == 200
+    assert admin.post(f"/api/admin/bookings/{bid}/approve", json={"suitable_to_scan": True}).status_code == 200
     assert eng.get("/api/resource/bookings").json()["total"] == 1
 
     # validation

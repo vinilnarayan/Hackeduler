@@ -342,6 +342,7 @@ class AdminBookingCreate(BookingCreate):
     reason: str | None = Field(default=None, max_length=2000)
     force: ForceIn | None = None
     product_id: uuid.UUID | None = None
+    suitable_to_scan: bool = False          # an admin booking is approved straight away, so the decision is made here
 
 
 class BookingModify(Strict):
@@ -355,6 +356,7 @@ class BookingModify(Strict):
     application_name: str | None = Field(default=None, min_length=1, max_length=255)
     application_version: str | None = Field(default=None, min_length=1, max_length=100)
     pci_dss_scope: bool | None = None
+    suitable_to_scan: bool | None = None    # admin only
     poc_name: str | None = Field(default=None, min_length=1, max_length=255)
     poc_email: Annotated[str, Field(max_length=2000), AfterValidator(normalize_poc_emails)] | None = None
     additional_comments: str | None = Field(default=None, max_length=4000)
@@ -384,6 +386,7 @@ class CompleteIn(Strict):
 
 class ApproveIn(Strict):
     force: ForceIn | None = None
+    suitable_to_scan: bool | None = None   # required: the admin decides Yes / No when approving
 
 
 class RejectIn(Strict):
@@ -453,6 +456,7 @@ class BookingRequesterOut(BaseModel):
 
 
 class BookingAdminOut(BookingRequesterOut):
+    suitable_to_scan: bool | None = None   # None = not decided
     resource_code: str | None
     engineer_name: str | None
     requester_id: uuid.UUID
@@ -499,7 +503,7 @@ def booking_requester_out(b, pending_cr=None, viewer_id=None) -> BookingRequeste
 def booking_admin_out(b, pending_cr=None, open_conflicts: int = 0) -> BookingAdminOut:
     base = booking_requester_out(b, pending_cr).model_dump()
     return BookingAdminOut(
-        **base, resource_code=b.resource.code if b.resource else None,
+        **base, suitable_to_scan=b.suitable_to_scan, resource_code=b.resource.code if b.resource else None,
         engineer_name=b.resource.engineer_name if b.resource else None, requester_id=b.requester_id,
         requester_email=b.requester.email, source=b.source,
         is_force_allocated=b.is_force_allocated, needs_review=b.needs_review, duration_overridden=b.duration_overridden,

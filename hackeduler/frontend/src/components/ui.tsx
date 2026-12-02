@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
-import { AlertTriangle, Inbox, Loader2, X } from 'lucide-react'
+import { AlertTriangle, Check, Inbox, Loader2, X } from 'lucide-react'
 import type { BookingStatus } from '../api/types'
 import { STATUS_BADGE, STATUS_LABELS } from '../lib/status'
 
@@ -154,4 +154,12 @@ export function StatCard({ label, value, icon, tone = 'slate', hint }: { label: 
       </div>
     </div>
   )
+}
+
+
+/** The admin's "suitable to scan" decision: Yes, No, or not decided yet (older and pending bookings). */
+export function ScanPill({ value, long = false }: { value?: boolean | null; long?: boolean }) {
+  if (value === true) return <Pill className="bg-emerald-100 text-emerald-800"><Check className="h-3 w-3" />{long ? 'Yes – suitable to scan' : 'Suitable to scan'}</Pill>
+  if (value === false) return <Pill className="bg-red-100 text-red-800"><X className="h-3 w-3" />{long ? 'No – not suitable' : 'Not suitable'}</Pill>
+  return <Pill>Not decided</Pill>
 }

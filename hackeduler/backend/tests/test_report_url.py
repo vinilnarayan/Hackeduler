@@ -10,7 +10,7 @@ def _setup(admin, req1, data):
     bid = req1.post("/api/bookings", json=booking_payload(data)).json()["id"]
     admin.post("/api/admin/users", json={"email": "eng1@test.local", "full_name": "Eng One", "password": PASSWORD,
                                          "role": "resource", "resource_id": str(data["resources"][0].id)})
-    assert admin.post(f"/api/admin/bookings/{bid}/approve", json={}).status_code == 200
+    assert admin.post(f"/api/admin/bookings/{bid}/approve", json={"suitable_to_scan": True}).status_code == 200
     return bid, Api("eng1@test.local")
 
 

@@ -198,11 +198,11 @@ def seed_sample_bookings(db: Session, users: dict[str, User], resources: list[Se
         return b
 
     b1 = mk(req, resources[0], "Web Application PT8", next_monday(today), "Customer Portal", "4.2.0", True)
-    booking_service.approve(db, admin, b1.id)
+    booking_service.approve(db, admin, b1.id, suitable_to_scan=True)
     db.commit()
     mk(req, resources[1], "API PT – Below 30 Endpoints8", next_monday(today), "Payments API", "2.1")
     b3 = mk(req2, resources[3], "Mobile Application PT – Android and iOS12", next_monday(today, 1), "Mobile Banking", "7.0", True)
-    booking_service.approve(db, admin, b3.id)
+    booking_service.approve(db, admin, b3.id, suitable_to_scan=False)
     db.commit()
     mk(req2, resources[4], "Network PT8", next_monday(today, 3), "Branch Network", "2026-Q4")
     b5 = mk(req, resources[5], "Thick Client PT8", next_monday(today, 2), "Treasury Desktop", "11.3")

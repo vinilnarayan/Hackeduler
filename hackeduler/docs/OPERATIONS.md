@@ -304,3 +304,6 @@ Bookings are **not** completed automatically any more. When an engineer logs in,
   both nullable) and follows the person to any device. The palette button in the header changes it and has "Use default".
 * Admin > Settings > Appearance sets the **default** (`ui_default_style`, `ui_default_mode`) for people who have not chosen. The default is A / System.
 * Migration 0026 only adds the two nullable columns; no existing data changes and every existing user starts on the default look.
+
+## Suitable to scan
+Approving a booking now asks the admin Yes/No (required). Manual allocation has a "Suitable to scan" tick box (unticked = No). The value shows in the admin Bookings list (with a filter), the booking detail and the exports, and can be changed from Modify. Migration 0027 adds the nullable column; existing bookings stay "Not decided". Run `./deploy.sh` to apply it.

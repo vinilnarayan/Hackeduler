@@ -134,7 +134,7 @@ def admin_calendar(start: date, end: date, activity_type_id: uuid.UUID | None = 
 _SORTS = {
     "id": lambda: Booking.id, "application": lambda: func.lower(Booking.application_name),
     "version": lambda: Booking.application_version, "activity": lambda: func.lower(Booking.activity_name_snapshot),
-    "pci": lambda: Booking.pci_dss_scope, "dates": lambda: Booking.start_date, "poc": lambda: func.lower(Booking.poc_name),
+    "pci": lambda: Booking.pci_dss_scope, "scan": lambda: Booking.suitable_to_scan, "dates": lambda: Booking.start_date, "poc": lambda: func.lower(Booking.poc_name),
     "submitted": lambda: Booking.submitted_at, "status": lambda: Booking.status,
     "report": lambda: case((Booking.report_shared.is_(True), func.coalesce(Booking.report_type, "Shared")), else_=None),
     "product": lambda: select(func.lower(Product.name)).where(Product.id == Booking.product_id).scalar_subquery(),
@@ -148,7 +148,7 @@ def list_bookings(
     status: str | None = None, resource_id: uuid.UUID | None = None, activity_type_id: uuid.UUID | None = None,
     q: str | None = Query(None, max_length=100), start: date | None = None, end: date | None = None,
     needs_review: bool | None = None, pci: bool | None = None, report_shared: bool | None = None,
-    report_type: str | None = Query(None, max_length=10),
+    report_type: str | None = Query(None, max_length=10), scan: str | None = Query(None, pattern="^(yes|no|none)$"),
     sort_by: str | None = Query(None, max_length=20), sort_dir: str = Query("asc", pattern="^(asc|desc)$"), limit: int = Query(200, le=1000), offset: int = 0,
     product_id: uuid.UUID | None = None, implementation_id: uuid.UUID | None = None, requires_resource: bool | None = None,
     db: Session = Depends(get_db),
@@ -176,6 +176,8 @@ def list_bookings(
         stmt = stmt.where(Booking.needs_review.is_(needs_review))
     if pci is not None:
         stmt = stmt.where(Booking.pci_dss_scope.is_(pci))
+    if scan:
+        stmt = stmt.where(Booking.suitable_to_scan.is_(None) if scan == "none" else Booking.suitable_to_scan.is_(scan == "yes"))
     if report_shared is not None:
         stmt = stmt.where(Booking.report_shared.is_(report_shared))
     if report_type:
@@ -297,7 +299,8 @@ def send_initiation_email(booking_id: uuid.UUID, db: Session = Depends(get_db), 
 @router.post("/bookings/{booking_id}/approve")
 def approve(booking_id: uuid.UUID, body: ApproveIn | None = None, db: Session = Depends(get_db),
             admin: User = Depends(require_admin)):
-    b = booking_service.approve(db, admin, booking_id, _force(body.force if body else None))
+    b = booking_service.approve(db, admin, booking_id, _force(body.force if body else None),
+                                suitable_to_scan=body.suitable_to_scan if body else None)
     commit(db)
     return _out(db, b)
 

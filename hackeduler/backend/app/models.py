@@ -297,6 +297,8 @@ class Booking(Base):
     application_name: Mapped[str] = mapped_column(Text)
     application_version: Mapped[str] = mapped_column(Text)
     pci_dss_scope: Mapped[bool] = mapped_column(Boolean)
+    # Admin's decision whether the application can be scanned: True / False; NULL = not decided yet (old and pending bookings)
+    suitable_to_scan: Mapped[bool | None] = mapped_column(Boolean)
     poc_name: Mapped[str] = mapped_column(Text)
     poc_email: Mapped[str] = mapped_column(Text)
     additional_comments: Mapped[str | None] = mapped_column(Text)

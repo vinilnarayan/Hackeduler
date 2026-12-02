@@ -61,7 +61,7 @@ def test_calendar_shows_inactive_from_the_date(admin, req1, data):
 
 def test_existing_bookings_are_flagged_not_changed(admin, req1, data):
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
-    admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     r = _schedule(admin, data)
     assert r.status_code == 200
     got = admin.get(f"/api/admin/bookings/{b['id']}").json()
@@ -78,7 +78,7 @@ def test_existing_bookings_are_flagged_not_changed(admin, req1, data):
     # approval of a pending booking crossing the date is blocked (revalidation)
     p = req1.post("/api/bookings", json=booking_payload(data, resource_idx=1)).json()
     _schedule(admin, data, idx=1)
-    ap = admin.post(f"/api/admin/bookings/{p['id']}/approve")
+    ap = admin.post(f"/api/admin/bookings/{p['id']}/approve", json={"suitable_to_scan": True})
     assert ap.status_code == 409 and ap.json()["error"]["code"] == "override_required"
 
 

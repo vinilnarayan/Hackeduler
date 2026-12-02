@@ -39,7 +39,7 @@ def test_no_api_to_modify_audit(admin):
 
 def test_audit_filters(admin, req1, data):
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
-    admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     r = admin.get(f"/api/admin/audit?booking_id={b['id']}").json()
     assert {i["action"] for i in r["items"]} == {"booking.submitted", "booking.approved"}
     assert admin.get("/api/admin/audit?action=approved").json()["total"] == 1
@@ -103,7 +103,7 @@ def test_email_failure_is_logged_retried_and_does_not_affect_booking(req1, admin
     assert logs and logs[0]["last_error"]
     assert admin.post(f"/api/admin/email-logs/{logs[0]['id']}/retry").json()["status"] == "queued"
     # approval still works while mail is down
-    assert admin.post(f"/api/admin/bookings/{b['id']}/approve").status_code == 200
+    assert admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True}).status_code == 200
 
 
 def test_template_admin_edit(admin):
