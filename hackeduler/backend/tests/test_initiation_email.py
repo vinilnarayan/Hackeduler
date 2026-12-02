@@ -56,7 +56,7 @@ def test_approved_late_inside_window_goes_out_immediately(admin, req1, data, mon
     _today(monkeypatch, date(2027, 2, 26))
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
     assert _mails() == []                                                  # pending: nothing
-    admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     m = _mails()
     assert len(m) == 1                                                     # ONE email: POC + requester in To, engineer in Cc
     assert set(m[0].recipient.split(", ")) == {"jane.poc@example.com", "req1@example.com"} or "jane.poc@example.com" in m[0].recipient
@@ -160,7 +160,7 @@ def test_template_is_editable_and_requester_copy_follows_setting(admin, req1, da
     admin.put("/api/admin/settings", json={"values": {"notify_requester_copy": False}})
     _today(monkeypatch, date(2027, 2, 26))
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
-    admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     (m,) = _mails()
     assert m.subject == "Prep Customer Portal" and m.recipient == "jane.poc@example.com"
 

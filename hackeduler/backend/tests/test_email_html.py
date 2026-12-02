@@ -78,7 +78,7 @@ def test_row_without_html_stays_plain_text(admin):
 
 def test_queued_emails_carry_both_versions(req1, admin, data):
     r = req1.post("/api/bookings", json=booking_payload(data))
-    admin.post(f"/api/admin/bookings/{r.json()['id']}/approve")
+    admin.post(f"/api/admin/bookings/{r.json()['id']}/approve", json={"suitable_to_scan": True})
     db = SessionLocal()
     try:
         row = db.scalars(select(EmailNotificationLog).where(EmailNotificationLog.template_key == "booking_approved_poc")).first()
@@ -159,7 +159,7 @@ def test_template_design_saved_previewed_and_sent(req1, admin, data):
     assert "border-bottom:3px solid #9a3412" in pv["html"] and "Open (https://app.example/x)" in pv["body"]
 
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
-    admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     db = SessionLocal()
     try:
         row = db.scalars(select(EmailNotificationLog).where(EmailNotificationLog.template_key == key)).first()
@@ -242,7 +242,7 @@ def test_template_with_data_table_and_variables_in_cells(req1, admin, data):
     assert "<th " in pv["html"] and 'class="grid"' in pv["html"] and "&lt;Application Name&gt;" in pv["html"]
     assert "Application | Dates" in pv["body"]
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
-    admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     db = SessionLocal()
     try:
         row = db.scalars(select(EmailNotificationLog).where(EmailNotificationLog.template_key == key)).first()

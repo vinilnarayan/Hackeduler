@@ -116,7 +116,7 @@ def test_pending_and_approved_block_overlaps(req1, req2, admin, data):
     assert pre["available"] is False and pre["suggested_start_date"] == "2027-03-11"
     assert {x["display_name"] for x in pre["alternative_resources"]} == {"Resource 02", "Resource 03"}
     # approved also blocks
-    assert admin.post(f"/api/admin/bookings/{b['id']}/approve").status_code == 200
+    assert admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True}).status_code == 200
     assert req2.post("/api/bookings", json=booking_payload(data, start=date(2027, 3, 2))).status_code == 409
     # different resource fine; adjacent dates fine
     assert req2.post("/api/bookings", json=booking_payload(data, resource_idx=1)).status_code == 201
@@ -126,7 +126,7 @@ def test_pending_and_approved_block_overlaps(req1, req2, admin, data):
 def test_calendar_colour_states(req1, admin, data):
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
     req1.post("/api/bookings", json=booking_payload(data, resource_idx=1))
-    admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     admin.patch(f"/api/admin/resources/{data['resources'][2].id}", json={"is_active": False})
     cal = req1.get(f"/api/calendar?start=2027-03-01&end=2027-03-07&activity_type_id={data['acts'][0].id}").json()
     r0, r1, r2 = (x["days"] for x in cal["resources"])
@@ -144,7 +144,7 @@ def test_calendar_colour_states(req1, admin, data):
 # ---------------------------------------------------------------- approval / rejection
 def test_approval_notifies_poc_and_confirms_locks(req1, admin, data):
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
-    r = admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    r = admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     assert r.status_code == 200 and r.json()["status"] == "approved"
     db = SessionLocal()
     st = set(db.scalars(select(BookingResourceLock.lock_status).where(BookingResourceLock.booking_id == uuid.UUID(b["id"]))))
@@ -155,14 +155,14 @@ def test_approval_notifies_poc_and_confirms_locks(req1, admin, data):
     assert len(mails) == 1                                               # one email to all POCs
     recips = {x.strip() for e in mails for x in e.recipient.split(",")}
     assert "jane.poc@example.com" in recips
-    assert admin.post(f"/api/admin/bookings/{b['id']}/approve").status_code == 409  # already approved
+    assert admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True}).status_code == 409  # already approved
 
 
 def test_approval_revalidates_after_holiday_added(req1, admin, data):
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
     h = admin.post("/api/admin/holidays", json={"name": "Surprise Holiday", "holiday_date": "2027-03-04"}).json()
     assert h["flagged_bookings"] == [b["id"]]
-    r = admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    r = admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     assert r.status_code == 409
     err = r.json()["error"]
     assert err["code"] == "override_required"
@@ -172,7 +172,7 @@ def test_approval_revalidates_after_holiday_added(req1, admin, data):
     # admin recalculates and then approves
     m = admin.patch(f"/api/admin/bookings/{b['id']}", json={"recalculate": True, "reason": "Holiday added"})
     assert m.status_code == 200 and m.json()["end_date"] == "2027-03-11"
-    assert admin.post(f"/api/admin/bookings/{b['id']}/approve").status_code == 200
+    assert admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True}).status_code == 200
 
 
 def test_rejection_requires_reason_releases_and_notifies(req1, req2, admin, data):
@@ -196,7 +196,7 @@ def test_cancellation_releases(req1, req2, admin, data):
 
 def test_requester_cannot_directly_cancel_approved(req1, admin, data):
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
-    admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     assert req1.post(f"/api/bookings/{b['id']}/cancel", json={"reason": "x"}).status_code == 403
     cr = req1.post(f"/api/bookings/{b['id']}/change-requests", json={"request_type": "cancel", "reason": "Release delayed"})
     assert cr.status_code == 201 and cr.json()["mode"] == "requested"
@@ -210,7 +210,7 @@ def test_requester_cannot_directly_cancel_approved(req1, admin, data):
 
 def test_reschedule_request_flow(req1, req2, admin, data):
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
-    admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     r = req1.post(f"/api/bookings/{b['id']}/change-requests",
                   json={"request_type": "reschedule", "reason": "Build slipped", "proposed_start_date": "2027-03-15"})
     assert r.status_code == 201 and r.json()["preview"]["available"] is True
@@ -229,7 +229,7 @@ def test_reschedule_request_flow(req1, req2, admin, data):
 
 def test_reschedule_conflict_keeps_old_reservation(req1, req2, admin, data):
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
-    admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     other = req2.post("/api/bookings", json=booking_payload(data, start=date(2027, 3, 15))).json()
     r = admin.patch(f"/api/admin/bookings/{b['id']}", json={"start_date": "2027-03-12", "reason": "move"})
     assert r.status_code == 409
@@ -279,7 +279,7 @@ def test_activity_duration_change_does_not_alter_existing_booking(req1, admin, d
 
 def test_deactivation_preserves_history_and_blocks_new_bookings(req1, admin, data):
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
-    admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     act = data["acts"][0]
     res = data["resources"][0]
     assert admin.patch(f"/api/admin/activity-types/{act.id}", json={"is_active": False}).status_code == 200
@@ -297,7 +297,7 @@ def test_deactivation_preserves_history_and_blocks_new_bookings(req1, admin, dat
 
 def test_leave_after_approval_flags_for_review(req1, admin, data):
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
-    admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     r = admin.post("/api/admin/leaves", json={"resource_id": str(data["resources"][0].id), "start_date": "2027-03-03",
                                               "end_date": "2027-03-03", "leave_type": "Sick"})
     assert r.json()["flagged_bookings"] == [b["id"]]
@@ -326,7 +326,7 @@ def test_holiday_delete_flags_spanning_booking(req1, admin, data):
 
 def test_admin_modification_preserves_previous_values_in_audit(req1, admin, data):
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
-    admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     r = admin.patch(f"/api/admin/bookings/{b['id']}", json={"resource_id": str(data["resources"][1].id),
                                                             "application_version": "2.0", "reason": "Rebalance"})
     assert r.status_code == 200 and r.json()["resource_display_name"] == "Resource 02"
@@ -371,7 +371,7 @@ def test_exports(admin, req1, data):
 
 def test_dashboards(admin, req1, data):
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
-    admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     d = admin.get("/api/admin/dashboard?start=2027-03-01&end=2027-03-31").json()
     assert d["kpis"]["active_resources"] == 3 and d["kpis"]["approved"] == 1
     mar = next(m for m in d["charts"]["monthly_utilization"] if m["month"] == "2027-03")

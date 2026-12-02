@@ -17,7 +17,7 @@ FORCE = {"confirm": True, "reason": "CISO-approved emergency assessment"}
 
 def _setup_conflict(req1, admin, data):
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
-    admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     return b
 
 

@@ -8,7 +8,7 @@ import { useToast } from '../lib/toast'
 import { useAsync } from '../lib/useAsync'
 import { ConfirmDialog } from './ConfirmDialog'
 import { useForceFlow } from './useForceFlow'
-import { ErrorState, Field, KV, Modal, Pill, Spinner, StatusBadge } from './ui'
+import { ErrorState, Field, KV, Modal, Pill, ScanPill, Spinner, StatusBadge } from './ui'
 import { ReportEditor } from './ReportEditor'
 import { SortTh, useSort } from './SortTh'
 
@@ -54,6 +54,8 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
   const { data, error, loading, reload } = useAsync<any>(() => get(`/api/admin/bookings/${bookingId}`), [bookingId])
   const [tab, setTab] = useState<'overview' | 'edit' | 'audit' | 'conflicts' | 'emails'>('overview')
   const [dlg, setDlg] = useState<null | 'approve' | 'reject' | 'cancel' | 'complete'>(null)
+  const [scan, setScan] = useState<'' | 'yes' | 'no'>('')       // the admin's answer in the Approve dialog; no default, it must be chosen
+  useEffect(() => { if (dlg === 'approve') setScan('') }, [dlg])
   const force = useForceFlow()
   const changed = () => { reload(); onChanged?.() }
 
@@ -62,7 +64,7 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
   const b: AdminBooking = data.booking
   const active = b.status === 'pending_approval' || b.status === 'approved'
 
-  const approve = () => force.run((f?: ForcePayload) => post(`/api/admin/bookings/${b.id}/approve`, f ? { force: f } : {}), () => { toast('success', 'Booking approved; POC notified'); setDlg(null); changed() })
+  const approve = () => force.run((f?: ForcePayload) => post(`/api/admin/bookings/${b.id}/approve`, { suitable_to_scan: scan === 'yes', ...(f ? { force: f } : {}) }), () => { toast('success', 'Booking approved; POC notified'); setDlg(null); changed() })
 
   const tabs = [['overview', 'Overview'], ['edit', 'Modify / Reassign'], ['audit', `Audit (${data.audit.length})`], ['conflicts', `Conflicts (${data.conflicts.length})`], ['emails', `Emails (${data.emails.length})`]] as const
   return (
@@ -86,6 +88,7 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
             ['Assigned engineer', b.requires_resource ? <span className="font-medium">{b.engineer_name}</span> : '—'],
             ...(b.extra_resources?.length ? [['Additional resources', <span className="font-medium">{b.extra_resources.map((r) => `${r.display_name} (${r.engineer_name})`).join(', ')}</span>] as [string, React.ReactNode]] : []),
             ['Product', b.product_name ?? '—'], ['Implementation', b.implementation_name ?? '—'],
+            ['Suitable to scan', <ScanPill value={b.suitable_to_scan} long />],
             ['Start date', fmt(b.start_date)], ['Expected end date', fmt(b.end_date)],
             ['POC', `${b.poc_name} <${b.poc_email}>`], ['Requester', `${b.requester_name} <${b.requester_email}>`],
             ['Source', b.source === 'admin' ? 'Admin-created' : 'Requester'], ['Submitted', fmtDateTime(b.submitted_at)],
@@ -131,8 +134,21 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
         <EmailsTable emails={data.emails} />
       )}
 
-      <ConfirmDialog open={dlg === 'approve'} title="Approve booking" tone="success" confirmLabel="Approve" onClose={() => setDlg(null)}
-        message={<>Availability will be revalidated on the server. If the reservation is no longer valid you will be shown the conflict. Approve <b>{b.application_name}</b>{b.requires_resource ? <> on {b.resource_display_name} ({fmt(b.start_date)} – {fmt(b.end_date)})</> : ' (no security resource needed)'}?</>}
+      <ConfirmDialog open={dlg === 'approve'} title="Approve booking" tone="success" confirmLabel="Approve" canConfirm={scan !== ''} onClose={() => setDlg(null)}
+        message={<>Availability will be revalidated on the server. If the reservation is no longer valid you will be shown the conflict. Approve <b>{b.application_name}</b>{b.requires_resource ? <> on {b.resource_display_name} ({fmt(b.start_date)} – {fmt(b.end_date)})</> : ' (no security resource needed)'}?
+          <fieldset className="mt-4" aria-required="true">
+            <legend className="label">Suitable to scan? *</legend>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Suitable to scan">
+              {([['yes', 'Yes', 'Can be scanned'], ['no', 'No', 'Not suitable for scanning']] as const).map(([v, t, hint]) => (
+                <label key={v} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 ${scan === v ? 'border-accent bg-accent-50' : 'border-slate-300 hover:bg-slate-50'}`}>
+                  <input type="radio" name="scan-decision" className="accent-[var(--ac-solid)]" checked={scan === v} onChange={() => setScan(v)} />
+                  <span><span className="block text-sm font-semibold">{t}</span><span className="block text-xs text-slate-500">{hint}</span></span>
+                </label>
+              ))}
+            </div>
+            <p className="mt-1.5 text-xs text-slate-500">Required. Shown on the booking and used to filter the Bookings list.</p>
+          </fieldset>
+        </>}
         onConfirm={async () => { setDlg(null); await approve() }} />
       <ConfirmDialog open={dlg === 'reject'} title="Reject booking" tone="danger" confirmLabel="Reject" requireReason reasonLabel="Rejection reason (sent to the POC)" onClose={() => setDlg(null)}
         message="The temporary reservation will be released and the POC notified with the reason."
@@ -156,7 +172,7 @@ function EditBooking({ b, run, onSaved }: { b: AdminBooking; run: ReturnType<typ
     resource_id: b.resource_id ?? '', start_date: b.start_date ?? '', activity_type_id: b.activity_type_id, additional_days: b.additional_days,
     duration_mode: 'keep' as 'keep' | 'recalculate' | 'duration' | 'end_date', duration_days: b.duration_days ?? 1, end_date: b.end_date ?? '',
     product_id: b.product_id ?? '', implementation_id: b.implementation_id ?? '',
-    application_name: b.application_name, application_version: b.application_version, pci: b.pci_dss_scope, poc_name: b.poc_name,
+    application_name: b.application_name, application_version: b.application_version, pci: b.pci_dss_scope, scan: (b.suitable_to_scan == null ? '' : b.suitable_to_scan ? 'yes' : 'no') as '' | 'yes' | 'no', poc_name: b.poc_name,
     poc_email: b.poc_email, additional_comments: b.additional_comments ?? '', reason: '',
   })
   const [busy, setBusy] = useState(false)
@@ -216,6 +232,7 @@ function EditBooking({ b, run, onSaved }: { b: AdminBooking; run: ReturnType<typ
     for (const [k, bk] of [['application_name', 'application_name'], ['application_version', 'application_version'], ['poc_name', 'poc_name'], ['poc_email', 'poc_email']] as const)
       if ((f as any)[k] !== (b as any)[bk]) out[k] = (f as any)[k]
     if (f.pci !== b.pci_dss_scope) out.pci_dss_scope = f.pci
+    if (f.scan && f.scan !== (b.suitable_to_scan == null ? '' : b.suitable_to_scan ? 'yes' : 'no')) out.suitable_to_scan = f.scan === 'yes'
     if ((f.additional_comments || null) !== (b.additional_comments || null)) out.additional_comments = f.additional_comments || null
     const scheduleChange = ['resource_id', 'start_date', 'activity_type_id', 'additional_days', 'duration_days', 'end_date', 'recalculate'].some((k) => k in out)
     if (extrasChanged || (scheduleChange && extras.length)) out.additional_resources = extrasPayload()
@@ -305,6 +322,7 @@ function EditBooking({ b, run, onSaved }: { b: AdminBooking; run: ReturnType<typ
       <div className="grid gap-3 md:grid-cols-3">
         <Field label="Application name" htmlFor="e-an"><input id="e-an" className="input" value={f.application_name} onChange={s('application_name')} /></Field>
         <Field label="Version" htmlFor="e-av"><input id="e-av" className="input" value={f.application_version} onChange={s('application_version')} /></Field>
+        <Field label="Suitable to scan" htmlFor="e-scan" hint="Internal; the POC is not emailed about this."><select id="e-scan" className="input" value={f.scan} onChange={(e) => setF({ ...f, scan: e.target.value as '' | 'yes' | 'no' })}>{f.scan === '' && <option value="">Not decided</option>}<option value="yes">Yes</option><option value="no">No</option></select></Field>
         <Field label="PCI DSS scope" htmlFor="e-pci"><select id="e-pci" className="input" value={f.pci ? 'yes' : 'no'} onChange={(e) => setF({ ...f, pci: e.target.value === 'yes' })}><option value="yes">Yes</option><option value="no">No</option></select></Field>
         <Field label="POC name" htmlFor="e-pn"><input id="e-pn" className="input" value={f.poc_name} onChange={s('poc_name')} /></Field>
         <Field label="POC email(s)" htmlFor="e-pe" hint="Separate several addresses with commas."><input id="e-pe" type="text" inputMode="email" className="input" value={f.poc_email} onChange={s('poc_email')} /></Field>

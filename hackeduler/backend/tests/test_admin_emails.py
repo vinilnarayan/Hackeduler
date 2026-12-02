@@ -33,7 +33,7 @@ def test_new_request_goes_to_all_admins_in_one_email(req1, admin, data):
 def test_change_request_goes_to_all_admins_in_one_email(req1, admin, data):
     admin.put("/api/admin/settings", json={"values": {"admin_notification_recipients": ADMINS[:3]}})
     b = req1.post("/api/bookings", json=booking_payload(data)).json()
-    admin.post(f"/api/admin/bookings/{b['id']}/approve")
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
     assert req1.post(f"/api/bookings/{b['id']}/change-requests", json={"request_type": "cancel", "reason": "Release delayed"}).status_code == 201
     rows = _rows("change_request_admin", b["id"])
     assert len(rows) == 1 and rows[0][0].count("@") == 3

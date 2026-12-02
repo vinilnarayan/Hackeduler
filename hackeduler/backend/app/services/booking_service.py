@@ -83,6 +83,7 @@ class BookingInput:
     additional_days: int = 0
     product_id: uuid.UUID | None = None
     implementation_id: uuid.UUID | None = None
+    suitable_to_scan: bool | None = None   # set by an admin only (manual allocation); requesters never send it
 
 
 # --------------------------------------------------------------------------------------
@@ -595,7 +596,7 @@ def _new_booking(db: Session, actor: User, activity, inp: BookingInput, *, resou
         additional_days=inp.additional_days, duration_days=duration, duration_overridden=overridden,
         requires_resource=activity.requires_resource, product_id=product_id, implementation_id=implementation_id,
         application_name=inp.application_name, application_version=inp.application_version,
-        pci_dss_scope=inp.pci_dss_scope, poc_name=inp.poc_name, poc_email=inp.poc_email,
+        pci_dss_scope=inp.pci_dss_scope, suitable_to_scan=inp.suitable_to_scan, poc_name=inp.poc_name, poc_email=inp.poc_email,
         additional_comments=inp.additional_comments, start_date=start, end_date=end, status=status, source=source,
         expires_at=expires_at, submitted_at=now_utc(),
         approved_by=actor.id if approved else None, approved_at=now_utc() if approved else None,
@@ -856,9 +857,12 @@ def admin_create_booking(db: Session, admin: User, inp: BookingInput, *, initial
 # approve / reject / cancel
 # --------------------------------------------------------------------------------------
 
-def approve(db: Session, admin: User, booking_id: uuid.UUID, force: ForceOptions | None = None) -> Booking:
+def approve(db: Session, admin: User, booking_id: uuid.UUID, force: ForceOptions | None = None,
+            suitable_to_scan: bool | None = None) -> Booking:
     if not admin.is_admin:
         raise forbidden()
+    if suitable_to_scan is None:
+        raise bad_request("Choose whether this booking is suitable to scan (Yes or No) before approving.", "scan_decision_required")
     ensure_force_allowed(admin, force, booking_id=booking_id)
     b = lock_booking(db, booking_id)
     if b.status != BookingStatus.PENDING:
@@ -870,6 +874,7 @@ def approve(db: Session, admin: User, booking_id: uuid.UUID, force: ForceOptions
         _ensure_quota(db, act, (b.start_date or settings_service.org_today(db)).year, approving=True)
     if not b.requires_resource:
         prev = audit.booking_snapshot(b)
+        b.suitable_to_scan = suitable_to_scan
         _set_status(db, b, BookingStatus.APPROVED, admin, "Approved")
         b.approved_by, b.approved_at, b.expires_at = admin.id, now_utc(), None
         db.flush()
@@ -898,6 +903,7 @@ def approve(db: Session, admin: User, booking_id: uuid.UUID, force: ForceOptions
         .where(BookingResourceLock.booking_id == b.id, BookingResourceLock.lock_status == LockStatus.PENDING)
         .values(lock_status=LockStatus.CONFIRMED, expires_at=None, updated_at=now_utc())
     )
+    b.suitable_to_scan = suitable_to_scan
     _set_status(db, b, BookingStatus.APPROVED, admin, "Approved")
     b.approved_by, b.approved_at, b.expires_at = admin.id, now_utc(), None
     db.flush()
@@ -978,6 +984,7 @@ def mark_completed(db: Session, actor: User, booking_id: uuid.UUID, note: str | 
 
 SCHEDULE_FIELDS = {"resource_id", "start_date", "activity_type_id", "additional_days", "duration_days", "end_date", "recalculate"}
 DETAIL_FIELDS = {"application_name", "application_version", "pci_dss_scope", "poc_name", "poc_email", "additional_comments"}
+SCAN_FIELDS = {"suitable_to_scan"}   # admin only; recorded in the audit trail, never emailed to the POC
 PRODUCT_FIELDS = {"product_id", "implementation_id"}
 MULTI_FIELDS = {"additional_resources"}   # the full desired list of additional resources (admin only)
 
@@ -996,7 +1003,7 @@ def modify(db: Session, admin: User, booking_id: uuid.UUID, changes: dict[str, A
     reason = _clean_text(reason, "Reason for change", max_len=2000)
     ensure_force_allowed(admin, force, booking_id=booking_id)
     changes = dict(changes)
-    unknown = set(changes) - SCHEDULE_FIELDS - DETAIL_FIELDS - PRODUCT_FIELDS - MULTI_FIELDS
+    unknown = set(changes) - SCHEDULE_FIELDS - DETAIL_FIELDS - PRODUCT_FIELDS - MULTI_FIELDS - SCAN_FIELDS
     if unknown:
         raise bad_request(f"Unsupported field(s): {', '.join(sorted(unknown))}")
     b = lock_booking(db, booking_id)
@@ -1163,6 +1170,11 @@ def modify(db: Session, admin: User, booking_id: uuid.UUID, changes: dict[str, A
             if any(e.custom for e in extras):     # split between resources: the booking covers the days of every slice
                 b.duration_days = sum(len(p_.work_dates) for p_ in all_plans)
 
+    if "suitable_to_scan" in changes:
+        if not isinstance(changes["suitable_to_scan"], bool):
+            raise bad_request("Suitable to scan must be Yes or No.")
+        b.suitable_to_scan = changes["suitable_to_scan"]
+
     for f in DETAIL_FIELDS & set(changes):
         v = changes[f]
         if f == "pci_dss_scope":
@@ -1193,6 +1205,7 @@ def modify(db: Session, admin: User, booking_id: uuid.UUID, changes: dict[str, A
         "booking.activity_changed": {"activity_type_id", "activity_name_snapshot", "base_duration_snapshot",
                                      "additional_days", "duration_days", "duration_overridden"},
         "booking.details_changed": DETAIL_FIELDS | PRODUCT_FIELDS,
+        "booking.scan_changed": SCAN_FIELDS,
         "booking.resources_changed": {"additional_resource_ids", "additional_resource_codes"},
     }
     for action, fields in categories.items():
@@ -1212,7 +1225,7 @@ def modify(db: Session, admin: User, booking_id: uuid.UUID, changes: dict[str, A
         audit.record(db, "booking.reopened", admin, entity_type="booking", entity_id=b.id, booking_id=b.id,
                      previous={"status": BookingStatus.COMPLETED}, new={"status": BookingStatus.APPROVED}, reason=reason)
 
-    if changed:      # every change to a booking, in any status, is emailed to the POC / requester (engineers in Cc)
+    if changed - SCAN_FIELDS:      # every change to a booking, in any status, is emailed (the internal scan decision is not) to the POC / requester (engineers in Cc)
         labels = {"resource_id": "Resource", "start_date": "Start date", "end_date": "End date",
                   "activity_name_snapshot": "Activity type", "duration_days": "Duration (working days)",
                   "application_name": "Application name", "application_version": "Application version",

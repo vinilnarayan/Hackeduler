@@ -36,7 +36,7 @@ def test_requester_booking_with_several_pocs_notifies_all(req1, admin, data):
     r = req1.post("/api/bookings", json=booking_payload(data, poc_email="one@example.com, two@example.com"))
     assert r.status_code == 201, r.text
     assert r.json()["poc_email"] == "one@example.com, two@example.com"
-    admin.post(f"/api/admin/bookings/{r.json()['id']}/approve")
+    admin.post(f"/api/admin/bookings/{r.json()['id']}/approve", json={"suitable_to_scan": True})
     got, n = _to_addresses("booking_approved_poc")
     assert {"one@example.com", "two@example.com"} <= got
     assert n == 1                                                   # ONE email to all the POCs, not one each
@@ -73,7 +73,7 @@ def test_one_email_with_all_pocs_in_to_and_each_status_email(req1, admin, data):
     from app.services import email_sender
     r = req1.post("/api/bookings", json=booking_payload(data, poc_email="p1@example.com, p2@example.com, p3@example.com"))
     bid = r.json()["id"]
-    admin.post(f"/api/admin/bookings/{bid}/approve")
+    admin.post(f"/api/admin/bookings/{bid}/approve", json={"suitable_to_scan": True})
     admin.patch(f"/api/admin/bookings/{bid}", json={"application_name": "Renamed App", "reason": "typo"})
     admin.post(f"/api/admin/bookings/{bid}/cancel", json={"reason": "no longer needed"})
     db = SessionLocal()

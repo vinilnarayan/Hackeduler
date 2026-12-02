@@ -5,14 +5,14 @@ import { get, qs } from '../../api/client'
 import type { ActivityType, AdminBooking, Product, ResourceAdmin } from '../../api/types'
 import { AdminBookingModal } from '../../components/AdminBookingModal'
 import { SortTh, type SortState } from '../../components/SortTh'
-import { Empty, ErrorState, PageHeader, Pill, Spinner, StatusBadge, ReportLink } from '../../components/ui'
+import { Empty, ErrorState, PageHeader, Pill, ScanPill, Spinner, StatusBadge, ReportLink } from '../../components/ui'
 import { fmt, fmtDateTime } from '../../lib/dates'
 import { STATUS_LABELS } from '../../lib/status'
 import { useAsync } from '../../lib/useAsync'
 
 export default function AdminBookings() {
   const [sp, setSp] = useSearchParams()
-  const f = { status: sp.get('status') ?? '', resource_id: sp.get('resource_id') ?? '', product_id: sp.get('product_id') ?? '', activity_type_id: sp.get('activity_type_id') ?? '', q: sp.get('q') ?? '', start: sp.get('start') ?? '', end: sp.get('end') ?? '', needs_review: sp.get('needs_review') ?? '', pci: sp.get('pci') ?? '', report: sp.get('report') ?? '', sort_by: sp.get('sort_by') ?? '', sort_dir: sp.get('sort_dir') ?? '' }
+  const f = { status: sp.get('status') ?? '', resource_id: sp.get('resource_id') ?? '', product_id: sp.get('product_id') ?? '', activity_type_id: sp.get('activity_type_id') ?? '', q: sp.get('q') ?? '', start: sp.get('start') ?? '', end: sp.get('end') ?? '', needs_review: sp.get('needs_review') ?? '', pci: sp.get('pci') ?? '', report: sp.get('report') ?? '', scan: sp.get('scan') ?? '', sort_by: sp.get('sort_by') ?? '', sort_dir: sp.get('sort_dir') ?? '' }
   // 'report' filter -> API params: shared / not_shared / V1 / Met
   const reportQs = f.report === 'shared' ? { report_shared: 'true' } : f.report === 'not_shared' ? { report_shared: 'false' } : f.report ? { report_shared: 'true', report_type: f.report } : {}
   const { report: _r, ...fApi } = f
@@ -36,8 +36,8 @@ export default function AdminBookings() {
     <div>
       <PageHeader title="Bookings" subtitle="Review, approve, reject, modify and reassign bookings."
         actions={<>
-          <a className="btn-secondary" href={'/api/admin/reports/bookings.csv' + qs({ status: f.status, start: f.start, end: f.end, resource_id: f.resource_id, product_id: f.product_id, pci: f.pci, ...reportQs })}><Download className="h-4 w-4" />CSV</a>
-          <a className="btn-secondary" href={'/api/admin/reports/bookings.xlsx' + qs({ status: f.status, start: f.start, end: f.end, resource_id: f.resource_id, product_id: f.product_id, pci: f.pci, ...reportQs })}><Download className="h-4 w-4" />Excel</a>
+          <a className="btn-secondary" href={'/api/admin/reports/bookings.csv' + qs({ status: f.status, start: f.start, end: f.end, resource_id: f.resource_id, product_id: f.product_id, pci: f.pci, scan: f.scan, ...reportQs })}><Download className="h-4 w-4" />CSV</a>
+          <a className="btn-secondary" href={'/api/admin/reports/bookings.xlsx' + qs({ status: f.status, start: f.start, end: f.end, resource_id: f.resource_id, product_id: f.product_id, pci: f.pci, scan: f.scan, ...reportQs })}><Download className="h-4 w-4" />Excel</a>
           <Link className="btn-primary" to="/admin/bookings/new"><CalendarPlus className="h-4 w-4" />Manual allocation</Link>
         </>} />
       <div className="mb-3 flex flex-wrap gap-2 text-sm" aria-live="polite" data-testid="booking-counts">
@@ -56,6 +56,7 @@ export default function AdminBookings() {
         <select className="input" aria-label="Review flag" value={f.needs_review} onChange={(e) => set('needs_review', e.target.value)}><option value="">Any review state</option><option value="true">Needs review</option><option value="false">No review flag</option></select>
         <select className="input" aria-label="PCI DSS scope" value={f.pci} onChange={(e) => set('pci', e.target.value)}><option value="">Any PCI scope</option><option value="true">PCI in scope</option><option value="false">Not PCI</option></select>
         <select className="input" aria-label="Report" value={f.report} onChange={(e) => set('report', e.target.value)}><option value="">Any report state</option><option value="shared">Report shared</option><option value="not_shared">Report not shared</option><option value="V1">Shared – Not Met Report</option><option value="Met">Shared – Met Report</option></select>
+        <select className="input" aria-label="Scan suitability" value={f.scan} onChange={(e) => set('scan', e.target.value)}><option value="">Any scan state</option><option value="yes">Suitable to scan</option><option value="no">Not suitable</option><option value="none">Not decided yet</option></select>
       </div>
       <div className="card overflow-x-auto">
         {error ? <ErrorState message={error} onRetry={reload} /> : loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="No bookings match the filters" /> : (
@@ -65,7 +66,7 @@ export default function AdminBookings() {
               {data.items.map((b) => (
                 <tr key={b.id} tabIndex={0} className="cursor-pointer hover:bg-slate-50" onClick={() => setSel(b.id)} onKeyDown={(e) => e.key === 'Enter' && setSel(b.id)}>
                   <td className="td min-w-[17rem] font-mono text-xs break-all" title={b.id}>{b.id}</td>
-                  <td className="td"><div className="font-medium">{b.application_name}</div></td>
+                  <td className="td"><div className="font-medium">{b.application_name}</div><div className="mt-1"><ScanPill value={b.suitable_to_scan} /></div></td>
                   <td className="td whitespace-nowrap">{b.application_version}</td>
                   <td className="td text-xs">{b.product_name ?? <span className="text-slate-400">—</span>}{b.implementation_name && <div className="text-slate-500">{b.implementation_name}</div>}</td>
                   <td className="td">{b.activity_name}<div className="text-xs text-slate-500">{b.duration_days ? `${b.duration_days}d` : 'no duration'}</div></td>

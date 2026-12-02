@@ -74,7 +74,7 @@ def test_only_my_resource_is_shown_and_pending_holds_have_no_details(admin, req1
     assert days["2027-03-01"]["state"] == "tentative" and days["2027-03-01"]["booking_ids"] == []
     held = cal["summary"]["tentative"]
     assert held >= 2
-    admin.post(f"/api/admin/bookings/{pend.json()['id']}/approve", json={})
+    admin.post(f"/api/admin/bookings/{pend.json()['id']}/approve", json={"suitable_to_scan": True})
     cal = eng.get("/api/resource/calendar?month=2027-03").json()
     assert cal["summary"]["booked"] == held and cal["summary"]["tentative"] == 0
 

@@ -216,6 +216,7 @@ EXPORT_COLUMNS = [
     ("Booking ID", lambda b: str(b.id)), ("Application Name", lambda b: b.application_name),
     ("Application Version", lambda b: b.application_version), ("Activity Type", lambda b: b.activity_name_snapshot),
     ("Duration (working days)", lambda b: b.duration_days if b.duration_days is not None else ""), ("PCI DSS Scope", lambda b: "Yes" if b.pci_dss_scope else "No"),
+    ("Suitable to Scan", lambda b: "" if b.suitable_to_scan is None else "Yes" if b.suitable_to_scan else "No"),
     ("Product", lambda b: b.product.name if b.product else ""),
     ("Implementation", lambda b: b.implementation.name if b.implementation else ""),
     ("Resource", lambda b: b.resource.display_name if b.resource else "Not required"),
@@ -241,7 +242,7 @@ def _safe_cell(v):
 def export_bookings(fmt: str, status: str | None = None, start: date | None = None, end: date | None = None,
                     resource_id: str | None = None, product_id: uuid.UUID | None = None,
                     tag: str | None = Query(None, max_length=60), pci: bool | None = None, report_shared: bool | None = None, report_type: str | None = Query(None, max_length=10),
-                    limit: int = Query(10000, le=50000), db: Session = Depends(get_db),
+                    scan: str | None = Query(None, pattern="^(yes|no|none)$"), limit: int = Query(10000, le=50000), db: Session = Depends(get_db),
                     admin: User = Depends(require_admin)):
     if fmt not in ("csv", "xlsx"):
         raise bad_request("Format must be csv or xlsx.")
@@ -250,6 +251,8 @@ def export_bookings(fmt: str, status: str | None = None, start: date | None = No
         q = q.where(Booking.status == status)
     if pci is not None:
         q = q.where(Booking.pci_dss_scope.is_(pci))
+    if scan:
+        q = q.where(Booking.suitable_to_scan.is_(None) if scan == "none" else Booking.suitable_to_scan.is_(scan == "yes"))
     if report_shared is not None:
         q = q.where(Booking.report_shared.is_(report_shared))
     if report_type:

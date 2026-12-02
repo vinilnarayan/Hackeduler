@@ -168,6 +168,7 @@ export interface Booking {
 }
 
 export interface AdminBooking extends Booking {
+  suitable_to_scan?: boolean | null       // admin's decision; null / missing = not decided yet
   resource_code: string | null
   engineer_name: string | null
   initiation_email_sent_at?: string | null

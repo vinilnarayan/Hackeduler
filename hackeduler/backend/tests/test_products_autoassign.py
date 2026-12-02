@@ -132,11 +132,11 @@ def test_resourceless_booking_without_date(admin, req1, data):
     cal = req1.get("/api/calendar?start=2027-03-01&end=2027-03-01").json()
     assert all(x["days"][0]["state"] == "available" for x in cal["resources"])
     # approve, then mark completed manually
-    assert admin.post(f"/api/admin/bookings/{b['id']}/approve").json()["status"] == "approved"
+    assert admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True}).json()["status"] == "approved"
     assert admin.post(f"/api/admin/bookings/{b['id']}/complete", json={"note": "Scan finished"}).json()["status"] == "completed"
     # nothing completes bookings automatically any more, so an administrator can close a resource booking too
     rb = req1.post("/api/bookings", json=auto_payload(data)).json()
-    admin.post(f"/api/admin/bookings/{rb['id']}/approve")
+    admin.post(f"/api/admin/bookings/{rb['id']}/approve", json={"suitable_to_scan": True})
     assert admin.post(f"/api/admin/bookings/{rb['id']}/complete").status_code == 200
 
 
