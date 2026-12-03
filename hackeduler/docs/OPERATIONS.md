@@ -304,3 +304,6 @@ The requester's My Bookings tab lists bookings they made and bookings that name 
 
 ## My Bookings shows the engineer's name
 Outside pending, the requester's My Bookings table and detail show the engineer's name instead of "Resource NN". Cancelled, rejected and expired bookings keep the name and dates in grey. Calendars and the booking form stay anonymous. No migration.
+
+## Login page: Microsoft first, password as a hidden backup
+When an SSO provider is enabled, the login page shows only the large SSO button (plus the Style/Mode controls). Email and password sign-in is behind the small "Trouble signing in? Use email & password" link (or "Administrator password sign-in" when password login is limited to admins), and `/login?local=1` opens it directly (bookmark this as the break-glass link). With no SSO provider the password form shows straight away. The "Local login" policy in Settings is unchanged.
