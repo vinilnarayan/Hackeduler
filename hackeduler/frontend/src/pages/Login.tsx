@@ -37,7 +37,7 @@ export default function Login() {
   const { style } = useTheme()
   const params = new URLSearchParams(window.location.search)
   const ssoError = params.get('sso_error')
-  const forceLocal = params.get('local') === '1'
+  const [forceLocal, setForceLocal] = useState(params.get('local') === '1')
   const [cfg, setCfg] = useState<PublicSSO | null>(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -56,27 +56,28 @@ export default function Login() {
 
   const providers = cfg?.providers ?? []
   const mode = cfg?.local_login_mode ?? 'all'
-  const localVisible = mode === 'all' || (mode === 'admins_only' && (showLocal || providers.length === 0)) || forceLocal
+  // The password form is the backup: hidden behind a small link when SSO is available; shown straight away when there is no SSO provider.
+  const localVisible = forceLocal || showLocal || (providers.length === 0 && mode !== 'disabled')
+  const passwordOnly = providers.length > 0 && localVisible   // SSO button hidden while the backup form is open
+  const backToSso = () => { setShowLocal(false); setForceLocal(false); setError(null); window.history.replaceState({}, '', '/login') }
 
   const form = (
     <div className="space-y-4">
         <div className="flex items-center gap-2">
           <Logo className="h-12 w-12" />
-          <div><h1 className="text-lg font-semibold">Hackeduler</h1><p className="text-xs text-slate-500">Sign in to continue</p></div>
+          <div><h1 className="text-lg font-semibold">Hackeduler</h1><p className="text-xs text-slate-500">{passwordOnly ? 'Sign in with email & password' : 'Sign in to continue'}</p></div>
         </div>
         {error && <div className="rounded border border-red-200 bg-red-50 p-2 text-sm text-red-800" role="alert">{error}</div>}
 
-        {providers.length > 0 && (
+        {providers.length > 0 && !passwordOnly && (
           <div className="space-y-2">
             {providers.map((p) => (
-              <a key={p.slug} href={`/api/auth/sso/${encodeURIComponent(p.slug)}/login`} className="btn-primary w-full py-2">
+              <a key={p.slug} href={`/api/auth/sso/${encodeURIComponent(p.slug)}/login`} className="btn-primary w-full py-3 text-base shadow-md">
                 <span aria-hidden className="font-bold">{ICON[p.provider_type] ?? '⇥'}</span>{p.display_name}
               </a>
             ))}
           </div>
         )}
-
-        {providers.length > 0 && localVisible && <div className="flex items-center gap-2 text-xs text-slate-400"><div className="h-px flex-1 bg-slate-200" />or use a password<div className="h-px flex-1 bg-slate-200" /></div>}
 
         {localVisible ? (
           <form className="space-y-3" onSubmit={async (e) => {
@@ -86,12 +87,17 @@ export default function Login() {
             {mode === 'admins_only' && <p className="text-xs text-amber-700">Password sign-in is limited to administrators (break-glass access).</p>}
             <div><label className="label" htmlFor="email">Email</label><input id="email" className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
             <div><label className="label" htmlFor="password">Password</label><input id="password" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
-            <button className={providers.length ? 'btn-secondary w-full' : 'btn-primary w-full'} disabled={busy}>{busy ? 'Signing in…' : 'Sign in with password'}</button>
+            <button className="btn-primary w-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in with password'}</button>
           </form>
         ) : null}
 
-        {mode === 'admins_only' && !localVisible && providers.length > 0 && (
-          <button className="btn-ghost w-full text-xs" onClick={() => setShowLocal(true)}><KeyRound className="h-3.5 w-3.5" />Administrator password sign-in</button>
+        {passwordOnly && (
+          <button type="button" className="btn-secondary w-full" onClick={backToSso}>← Back to {providers.length === 1 ? (/^sign in/i.test(providers[0].display_name) ? providers[0].display_name : `Sign in with ${providers[0].display_name}`) : 'single sign-on'}</button>
+        )}
+        {!localVisible && providers.length > 0 && mode !== 'disabled' && (
+          <button type="button" className="btn-ghost w-full text-xs text-slate-500 underline" onClick={() => setShowLocal(true)}>
+            <KeyRound className="h-3.5 w-3.5" />{mode === 'admins_only' ? 'Administrator password sign-in' : 'Trouble signing in? Use email & password'}
+          </button>
         )}
         {cfg && mode === 'disabled' && !forceLocal && providers.length === 0 && (
           <p className="text-sm text-slate-600">No sign-in method is currently available. Contact the OffSec team.</p>
