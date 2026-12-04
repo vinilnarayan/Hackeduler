@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { AlertTriangle, Check, Inbox, Loader2, X } from 'lucide-react'
-import type { BookingStatus } from '../api/types'
+import type { BookingStatus, ReportEntry } from '../api/types'
 import { STATUS_BADGE, STATUS_LABELS } from '../lib/status'
 
 export function StatusBadge({ status }: { status: BookingStatus }) {
@@ -26,6 +26,23 @@ export function ReportLink({ shared, type, url, label }: { shared?: boolean; typ
        className="inline-flex items-center gap-1 rounded-md border border-accent-200 bg-accent-50 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-accent-700 hover:bg-accent-100">
       <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" /></svg>{name}
     </a>
+  )
+}
+
+/** Every report shared for a booking, newest first. Older ones are greyed. Admins also see where each came from. */
+export function ReportHistory({ reports, showSource }: { reports: ReportEntry[]; showSource?: boolean }) {
+  return (
+    <ol className="space-y-1.5" aria-label="Reports">
+      {reports.map((r) => (
+        <li key={r.id} className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-sm ${r.is_current ? '' : 'text-slate-400'}`}>
+          <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${r.is_current ? (r.report_type === 'Met' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800') : 'bg-slate-100 text-slate-500'}`}>{r.report_label}</span>
+          {r.is_current && <span className="text-xs font-medium text-accent-700">current</span>}
+          <span className="text-xs">{new Date(r.received_at).toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+          {showSource && <span className="text-xs">· {r.source === 'spark' ? 'from Spark' : 'entered manually'}</span>}
+          <a href={r.report_url} target="_blank" rel="noopener noreferrer" className={`text-xs underline ${r.is_current ? 'text-accent-700' : 'text-slate-400'}`} aria-label={`Open ${r.report_label}`}>Open</a>
+        </li>
+      ))}
+    </ol>
   )
 }
 

@@ -340,6 +340,8 @@ class Booking(Base):
     # resource stays in ``resource_id``; every resource (primary + extras) has its own locks.
     extra_resources: Mapped[list["SecurityResource"]] = relationship(secondary="booking_extra_resources", lazy="selectin",
                                                                       order_by="SecurityResource.sequence_no")
+    reports: Mapped[list["BookingReport"]] = relationship(lazy="selectin", order_by="BookingReport.received_at.desc()",
+                                                          cascade="all, delete-orphan", passive_deletes=True)
 
     @property
     def extra_resource_ids(self) -> list[uuid.UUID]:
@@ -471,6 +473,33 @@ class EmailNotificationLog(Base):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class BookingReport(Base):
+    """One report shared for a booking (from Spark or entered by hand). The newest is the booking's current report."""
+    __tablename__ = "booking_reports"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    booking_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("bookings.id", ondelete="CASCADE"), index=True)
+    report_type: Mapped[str] = mapped_column(Text)            # 'V1' | 'Met'
+    report_url: Mapped[str] = mapped_column(Text)
+    comments: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(Text, default="manual")   # 'spark' | 'manual'
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SparkIntegration(Base):
+    """Single row (id=1): the Spark report feed switch, hashed API key and allow-lists."""
+    __tablename__ = "spark_integration"
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, default=1)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    key_hash: Mapped[str | None] = mapped_column(Text)
+    key_prefix: Mapped[str | None] = mapped_column(Text)
+    key_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    key_last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    base_url: Mapped[str | None] = mapped_column(Text)   # address Spark should call (internal or public); None = the app's public URL
+    allowed_ips: Mapped[Any] = mapped_column(JSONType, default=list)
+    allowed_hosts: Mapped[Any] = mapped_column(JSONType, default=lambda: ["sharepoint.com"])
 
 
 class ApplicationSetting(Base):

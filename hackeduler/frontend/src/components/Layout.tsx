@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   AlertTriangle, BarChart3, CalendarDays, CalendarPlus, CalendarRange, ClipboardList, FileClock, GitPullRequestArrow, LogOut, Mail, Menu,
-  ChevronDown, Info, PartyPopper, Plane, Settings, Fingerprint, Boxes, SlidersHorizontal, Users, UserCog, X, LayoutDashboard, ListChecks,
+  ChevronDown, Plug, Info, PartyPopper, Plane, Settings, Fingerprint, Boxes, SlidersHorizontal, Users, UserCog, X, LayoutDashboard, ListChecks,
 } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { useTheme } from '../lib/theme'
@@ -53,6 +53,7 @@ const ADMIN_NAV: { section: string; items: NavItem[] }[] = [
     { to: '/admin/email', label: 'Email & Templates', icon: <Mail className="h-4 w-4" /> },
     { to: '/admin/users', label: 'Users', icon: <Users className="h-4 w-4" /> },
     { to: '/admin/sso', label: 'Single Sign-On', icon: <Fingerprint className="h-4 w-4" /> },
+    { to: '/admin/integrations', label: 'Integrations', icon: <Plug className="h-4 w-4" /> },
     { to: '/admin/settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
   ] },
 ]

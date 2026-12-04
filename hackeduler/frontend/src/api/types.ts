@@ -167,6 +167,18 @@ export interface Booking {
   report_comments: string | null
   report_url: string | null
   report_shared_at: string | null
+  reports?: ReportEntry[]
+}
+
+export interface ReportEntry {
+  id: string
+  report_type: string
+  report_label: string
+  report_url: string
+  comments?: string | null
+  source: 'spark' | 'manual' | string
+  received_at: string
+  is_current: boolean
 }
 
 export interface AdminBooking extends Booking {

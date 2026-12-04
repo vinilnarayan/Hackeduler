@@ -6,10 +6,12 @@ from __future__ import annotations
 
 from urllib.parse import urlparse
 
+import uuid
+
 from sqlalchemy.orm import Session
 
-from ..errors import bad_request
-from ..models import Booking, BookingStatus, User
+from ..errors import bad_request, conflict, not_found
+from ..models import Booking, BookingReport, BookingStatus, SparkIntegration, User
 from . import audit
 from .availability import now_utc
 
@@ -50,6 +52,9 @@ def set_report(db: Session, b: Booking, actor: User, *, shared: bool, report_typ
         b.report_shared_at = None
     b.report_shared, b.report_type, b.report_comments, b.report_url = shared, report_type, comments, url
     b.report_updated_by = actor.id
+    if shared and report_type and url and (report_type, url) != (prev["report_type"], prev["report_url"]):
+        db.add(BookingReport(id=uuid.uuid4(), booking_id=b.id, report_type=report_type, report_url=url, comments=comments,
+                             source="manual", created_by=actor.id, received_at=now_utc()))
     db.flush()
     audit.record(db, "booking.report_updated", actor, entity_type="booking", entity_id=b.id, booking_id=b.id,
                  previous=prev, new={"report_shared": shared, "report_type": report_type, "report_comments": comments, "report_url": url,
@@ -59,3 +64,55 @@ def set_report(db: Session, b: Booking, actor: User, *, shared: bool, report_typ
 
         notifications.notify_report_shared(db, b, actor.full_name)
     return b
+
+
+# ----------------------------------------------------------------------------------------------- Spark feed
+SPARK_NAMES = {"met report": "Met", "not met report": "V1"}
+
+
+def host_allowed(url: str, hosts: list[str]) -> bool:
+    """The link's host must equal, or be a sub-domain of, one of the allowed hosts (empty list = any https host)."""
+    if not hosts:
+        return True
+    host = (urlparse(url).hostname or "").lower()
+    return any(host == h.lower().lstrip("*.") or host.endswith("." + h.lower().lstrip("*.")) for h in hosts)
+
+
+def receive_from_spark(db: Session, cfg: SparkIntegration, *, booking_id: uuid.UUID, report_name: str,
+                       report_url: str, comments: str | None) -> tuple[str, Booking]:
+    """Record a report sent by Spark. Returns ("saved" | "duplicate", booking).
+
+    A call whose type and link equal the booking's current report is a retry: nothing changes and nobody is emailed.
+    Any other call is a new report: it becomes the current one and the earlier reports stay in the history.
+    """
+    rtype = SPARK_NAMES.get((report_name or "").strip().lower())
+    if rtype is None:
+        raise bad_request('report_name must be "Met Report" or "Not Met Report".', "invalid_report_name")
+    url = clean_url(report_url)
+    if not url:
+        raise bad_request("report_url is required.", "invalid_report_url")
+    if not host_allowed(url, list(cfg.allowed_hosts or [])):
+        raise bad_request("report_url is not on an allowed address.", "report_url_not_allowed")
+    b = db.get(Booking, booking_id, with_for_update={"of": Booking})
+    if b is None:
+        raise not_found("Booking")
+    if b.status not in REPORTABLE:
+        raise conflict("Reports can only be recorded on approved or completed bookings.", "booking_not_reportable")
+    if b.report_shared and (b.report_type, b.report_url) == (rtype, url):
+        return "duplicate", b
+    comments = (comments or "").strip()[:2000] or None
+    prev = {"report_shared": b.report_shared, "report_type": b.report_type, "report_comments": b.report_comments,
+            "report_url": b.report_url}
+    now = now_utc()
+    b.report_shared, b.report_type, b.report_comments, b.report_url = True, rtype, comments, url
+    b.report_shared_at, b.report_updated_by = now, None
+    db.add(BookingReport(id=uuid.uuid4(), booking_id=b.id, report_type=rtype, report_url=url, comments=comments,
+                         source="spark", created_by=None, received_at=now))
+    db.flush()
+    audit.record(db, "booking.report_updated", None, entity_type="booking", entity_id=b.id, booking_id=b.id, previous=prev,
+                 new={"report_shared": True, "report_type": rtype, "report_comments": comments, "report_url": url,
+                      "source": "spark", "poc_notified": True})
+    from . import notifications
+
+    notifications.notify_report_shared(db, b, "Spark")
+    return "saved", b

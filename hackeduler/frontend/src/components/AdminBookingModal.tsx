@@ -8,7 +8,7 @@ import { useToast } from '../lib/toast'
 import { useAsync } from '../lib/useAsync'
 import { ConfirmDialog } from './ConfirmDialog'
 import { useForceFlow } from './useForceFlow'
-import { ErrorState, Field, KV, Modal, Pill, ScanPill, Spinner, StatusBadge } from './ui'
+import { ErrorState, Field, KV, Modal, Pill, ReportHistory, ScanPill, Spinner, StatusBadge } from './ui'
 import { ReportEditor } from './ReportEditor'
 import { SortTh, useSort } from './SortTh'
 
@@ -101,6 +101,7 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
           {(b.status === 'approved' || b.status === 'completed')
             ? <ReportEditor key={`${b.id}-${b.report_shared}-${b.report_type}-${b.report_comments}-${b.report_url}`} booking={b} url={`/api/admin/bookings/${b.id}/report`} onSaved={changed} />
             : null}
+          {(b.reports?.length ?? 0) > 0 && <div><div className="label">Report history</div><ReportHistory reports={b.reports!} showSource /></div>}
           {b.pending_change_request && <div className="rounded border border-amber-300 bg-amber-50 p-2 text-sm">Pending requester {b.pending_change_request.request_type} request: “{b.pending_change_request.reason}”{b.pending_change_request.proposed_start_date ? ` → start ${fmt(b.pending_change_request.proposed_start_date)}` : ''}. Review it under Change Requests.</div>}
           <div>
             <div className="label">Status history</div>
