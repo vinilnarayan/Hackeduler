@@ -245,3 +245,9 @@ Admin-only per-booking decision (`suitable_to_scan`: true, false, or null = not 
 
 ### Engineer names in My Bookings
 `GET /api/bookings/mine` and `GET /api/bookings/{id}` add `resource_names` (the engineers' names, primary resource first, then extra resources) once a booking is no longer pending; while pending it is `[]` and only the anonymous `resource_display_name` ("Resource 01") is shown. Visible to the requester, a POC and product colleagues viewing the booking. Engineer emails and the calendar/availability endpoints stay anonymous.
+
+### Spark report feed
+`POST /api/integrations/spark/reports` (no browser session; header `X-API-Key`). Body: `booking_id`, `report_name` (`Met Report` | `Not Met Report`, case-insensitive), `report_url` (https, on an allowed host, default `sharepoint.com`), optional `comments`.
+Every call is a new report unless its type and link equal the booking's current report (a retry): `{"status":"saved"}` makes it the current report, keeps earlier ones in `reports[]` (newest first, `is_current`, `source` = `spark`|`manual`) and sends the usual "report shared" email (To: POC + requester, Cc: admins + engineers); `{"status":"duplicate"}` changes nothing and sends nothing.
+Errors: 401 `invalid_api_key`, 403 `integration_disabled` / `ip_not_allowed`, 404 booking, 409 `booking_not_reportable` (only approved/completed), 422 `invalid_report_name` / `invalid_report_url` / `report_url_not_allowed`. Every call is logged as audit action `spark.call`.
+Admin: `GET/PUT /api/admin/integrations/spark` (`enabled`, `base_url`, `allowed_ips`, `allowed_hosts`; recent calls), `POST /api/admin/integrations/spark/key` (returns `api_key` once). Manual report edits add to the same `reports[]` list.

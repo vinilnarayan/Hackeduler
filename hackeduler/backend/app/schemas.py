@@ -417,6 +417,17 @@ class ChangeDecisionIn(Strict):
     force: ForceIn | None = None
 
 
+class ReportEntryOut(BaseModel):
+    id: uuid.UUID
+    report_type: str
+    report_label: str
+    report_url: str
+    comments: str | None = None
+    source: str = "manual"
+    received_at: datetime
+    is_current: bool = False
+
+
 class BookingRequesterOut(BaseModel):
     """Requester view of THEIR OWN booking - anonymous resource only, no admin internals."""
     id: uuid.UUID
@@ -430,6 +441,7 @@ class BookingRequesterOut(BaseModel):
     requires_resource: bool = True
     resource_id: uuid.UUID | None
     resource_display_name: str | None
+    reports: list[ReportEntryOut] = Field(default_factory=list)   # every report shared for the booking, newest first
     resource_names: list[str] = Field(default_factory=list)   # engineers' names; only set on the requester's own My Bookings views, never while pending
     start_date: date | None
     end_date: date | None
@@ -482,6 +494,15 @@ class BookingAdminOut(BookingRequesterOut):
     initiation_email: dict | None = None   # state / schedule; filled on the booking detail only
 
 
+def report_entries(b) -> list[ReportEntryOut]:
+    if not b.report_shared:
+        return []
+    labels = {"V1": "Not Met Report", "Met": "Met Report"}
+    return [ReportEntryOut(id=r.id, report_type=r.report_type, report_label=labels.get(r.report_type, r.report_type), report_url=r.report_url,
+                           comments=r.comments, source=r.source, received_at=r.received_at, is_current=(i == 0))
+            for i, r in enumerate(b.reports)]
+
+
 def booking_requester_out(b, pending_cr=None, viewer_id=None, viewer_email=None, show_engineers=False) -> BookingRequesterOut:
     """``viewer_id`` set => a product colleague may be viewing: flag ownership, show the requester's name only."""
     mine = viewer_id is None or b.requester_id == viewer_id
@@ -493,6 +514,7 @@ def booking_requester_out(b, pending_cr=None, viewer_id=None, viewer_email=None,
         activity_type_id=b.activity_type_id, activity_name=b.activity_name_snapshot, duration_days=b.duration_days,
         additional_days=b.additional_days, pci_dss_scope=b.pci_dss_scope, requires_resource=b.requires_resource,
         resource_id=b.resource_id, resource_display_name=b.resource.display_name if b.resource else None, resource_names=names,
+        reports=report_entries(b),
         start_date=b.start_date, end_date=b.end_date,
         product_id=b.product_id, product_name=b.product.name if b.product else None,
         implementation_id=b.implementation_id, implementation_name=b.implementation.name if b.implementation else None,
