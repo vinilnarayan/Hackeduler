@@ -9,7 +9,7 @@ import { useTheme } from '../lib/theme'
 import { ThemeMenu } from './ThemeMenu'
 import { CompletionReminder } from './CompletionReminder'
 import { TodayReminder } from './TodayReminder'
-import { AboutDialog, CONTACT_EMAIL, CREDIT, Logo } from './Brand'
+import { AboutDialog, APP_VERSION, CONTACT_EMAIL, CREDIT, Logo } from './Brand'
 
 interface NavItem { to: string; label: string; icon: ReactNode }
 
@@ -149,7 +149,7 @@ export function Layout() {
       ))}
       <button type="button" onClick={() => { setAbout(true); setOpen(false) }}
         className="mt-auto flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-nav-ink hover:bg-nav-hover hover:text-nav-hi">
-        <Info className="h-4 w-4" aria-hidden /><span>About<span className="block text-[10px] text-nav-muted">Designed &amp; developed by {CREDIT}</span></span>
+        <Info className="h-4 w-4" aria-hidden /><span>About <span className="text-[10px] text-nav-muted">· v{APP_VERSION}</span><span className="block text-[10px] text-nav-muted">Designed &amp; developed by {CREDIT}</span></span>
       </button>
     </nav>
   )
