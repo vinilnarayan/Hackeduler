@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { KeyRound } from 'lucide-react'
-import { CONTACT_EMAIL, CREDIT, Logo } from '../components/Brand'
+import { APP_VERSION, CONTACT_EMAIL, CREDIT, Logo } from '../components/Brand'
 import { get, validationMessage } from '../api/client'
 import { useAuth } from '../lib/auth'
 import { useTheme } from '../lib/theme'
@@ -103,6 +103,7 @@ export default function Login() {
           <p className="text-sm text-slate-600">No sign-in method is currently available. Contact the OffSec team.</p>
         )}
         <p className="text-center text-[11px] text-slate-400">Internal use only. All activity is audited.</p>
+        <p className="text-center text-[11px] text-slate-400">Hackeduler v{APP_VERSION}</p>
         <p className="text-center text-[11px] text-slate-500">Designed and developed by {CREDIT}<br /><a className="underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
       <div className="border-t border-slate-200 pt-3"><ThemeControls compact /></div>
     </div>

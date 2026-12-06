@@ -319,3 +319,6 @@ When an SSO provider is enabled, the login page shows only the large SSO button 
 
 ## Spark report feed (Admin > Integrations)
 Spark posts each approved report (booking id, "Met Report"/"Not Met Report", SharePoint link) to Hackeduler. Setup: Admin > Integrations > Spark: generate the API key (shown once; give it to the Spark team), set "Address Spark calls" (internal address when Spark is on the same server/network, public URL otherwise), optionally restrict by IP, then switch the feed on. It is OFF by default. Migration 0028 adds the `booking_reports` history table (existing manual reports are copied in as the first entry) and the `spark_integration` settings row; nothing on existing bookings changes. Manual report entry still works and joins the same history. Rotating the key stops the old key at once. Spark may retry safely: a repeat of the current report is ignored without an email.
+
+## Application version
+The version (1.0.0) is shown in About Hackeduler, the sidebar About link and the login page footer. To release a new version change `"version"` in `frontend/package.json` (the screens follow it) and `version=` in `backend/app/main.py` (API docs page), then run `./deploy.sh`.
