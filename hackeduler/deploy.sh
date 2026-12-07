@@ -42,6 +42,7 @@ Options:
   --https MODE        off | files | auto | internal                  [HACKEDULER_HTTPS]
   --https-port N      HTTPS port when --https is on (default 7443)   [HACKEDULER_HTTPS_PORT]
   --http-port N       HTTP->HTTPS redirect port (default 7081)       [HACKEDULER_HTTP_REDIRECT_PORT]
+  --allowed-hosts L   extra host names / IPs the app answers to (comma list; * = any)  [HACKEDULER_EXTRA_HOSTS]
   --email ADDRESS     contact email for Let's Encrypt (--https auto) [HACKEDULER_ACME_EMAIL]
 TXT
 }
@@ -58,6 +59,7 @@ while [ $# -gt 0 ]; do
     --https)       [ $# -ge 2 ] || die "--https needs a value"; opt HACKEDULER_HTTPS "$2"; shift 2;;
     --https-port)  [ $# -ge 2 ] || die "--https-port needs a value"; opt HACKEDULER_HTTPS_PORT "$2"; shift 2;;
     --http-port)   [ $# -ge 2 ] || die "--http-port needs a value"; opt HACKEDULER_HTTP_REDIRECT_PORT "$2"; shift 2;;
+    --allowed-hosts) [ $# -ge 2 ] || die "--allowed-hosts needs a value"; opt HACKEDULER_EXTRA_HOSTS "$2"; shift 2;;
     --email)       [ $# -ge 2 ] || die "--email needs a value"; opt HACKEDULER_ACME_EMAIL "$2"; shift 2;;
     -h|--help)     usage; exit 0;;
     *)             die "Unknown option: $1 (see ./deploy.sh --help)";;
@@ -67,7 +69,7 @@ is_port() { case "$1" in ''|*[!0-9]*) return 1;; esac; [ "$1" -ge 1 ] && [ "$1" 
 
 rand() { head -c 48 /dev/urandom | base64 | tr -d '\n/+=' | cut -c1-48; }
 setenv() {  # setenv KEY VALUE : replace KEY=... in .env, or append it (quoted if it contains spaces)
-  case "$2" in *" "*) line="$1=\"$2\"";; *) line="$1=$2";; esac
+  case "$2" in *" "*|*"|"*) line="$1=\"$2\"";; *) line="$1=$2";; esac
   if grep -q "^$1=" .env; then
     awk -v k="$1" -v l="$line" 'index($0, k "=") == 1 {print l; next} {print}' .env > .env.new && mv .env.new .env
   else
@@ -166,6 +168,26 @@ else
   setenv HACKEDULER_COOKIE_SECURE false
 fi
 setenv HACKEDULER_APP_BASE_URL "$BASE_URL"
+
+# ---- Host header allow-list: the app only answers to its own names (blocks Host-header attacks) ----
+# = DNS name + this server's host name and IP addresses + localhost + anything in HACKEDULER_EXTRA_HOSTS.
+# Behind a load balancer / DNS alias that is not listed here, add it:  ./deploy.sh --allowed-hosts name1,10.0.0.5
+EXTRA="${HACKEDULER_EXTRA_HOSTS:-}"
+HOSTS="localhost,127.0.0.1"
+[ -n "$DOMAIN" ] && HOSTS="$HOSTS,$DOMAIN"
+if [ -n "${HACKEDULER_PUBLIC_URL:-}" ]; then   # the address users open (load balancer / proxy name), without scheme, port and path
+  PUBHOST=$(printf '%s' "$HACKEDULER_PUBLIC_URL" | sed 's#^[a-zA-Z]*://##; s#[/:].*$##')
+  [ -n "$PUBHOST" ] && HOSTS="$HOSTS,$PUBHOST"
+fi
+HOSTS="$HOSTS,$(hostname 2>/dev/null || true)"
+for ip in $(hostname -I 2>/dev/null || true); do HOSTS="$HOSTS,$ip"; done
+[ -n "$EXTRA" ] && HOSTS="$HOSTS,$EXTRA"
+HOSTS=$(printf '%s' "$HOSTS" | tr -d ' ' | tr ',' '\n' | awk 'NF && !seen[$0]++' | paste -sd, -)
+case ",$HOSTS," in *,'*',*) HOSTS='*'; HOSTS_RE='.*';; *) HOSTS_RE=$(printf '%s' "$HOSTS" | sed 's/\./[.]/g; s/,/|/g');; esac
+case "$HOSTS" in *[!A-Za-z0-9.,:_*-]*) die "Invalid host name in --allowed-hosts / HACKEDULER_EXTRA_HOSTS: '$HOSTS' (use bare names or IPs, comma separated).";; esac
+setenv HACKEDULER_ALLOWED_HOSTS "$HOSTS"
+setenv HACKEDULER_ALLOWED_HOSTS_RE "$HOSTS_RE"
+say "Allowed host names: $HOSTS"
 set -a; . ./.env; set +a
 
 # ---- 3. the database: Amazon RDS ----------------------------------------------------------

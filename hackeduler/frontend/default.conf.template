@@ -6,6 +6,12 @@ map $http_x_forwarded_proto $orig_proto {
     ""      $scheme;
 }
 
+# HSTS only when the request reached us over HTTPS (browsers ignore it over plain HTTP anyway).
+map $orig_proto $hsts_value {
+    default "";
+    https   "max-age=31536000; includeSubDomains";
+}
+
 server {
     listen 8080;
     server_name _;
@@ -13,28 +19,35 @@ server {
     server_tokens off;
     client_max_body_size 3m;
 
-    add_header X-Content-Type-Options "nosniff" always;
-    add_header X-Frame-Options "DENY" always;
-    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
-    add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+    # Host header allow-list (HACKEDULER_ALLOWED_HOSTS, written into the pattern below by deploy.sh).
+    if ($host !~* "^(${HACKEDULER_ALLOWED_HOSTS_RE})$") { return 400 "Invalid host header\n"; }
 
+    # The API answers with its own security headers (set by the application): nothing is added here, so no header
+    # (CSP, X-Frame-Options...) is ever sent twice.
     location /api/ {
         proxy_pass http://backend:8000;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $orig_proto;
+        # never pass a client-supplied host override on to the application
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header X-Host "";
+        proxy_set_header X-Forwarded-Server "";
+        proxy_set_header X-Original-Host "";
+        proxy_set_header Forwarded "";
         proxy_read_timeout 60s;
     }
 
     location /assets/ {
         expires 1y;
         add_header Cache-Control "public, immutable";
+        include /etc/nginx/snippets/security-headers.conf;
         try_files $uri =404;
     }
 
     location / {
+        include /etc/nginx/snippets/security-headers.conf;
         try_files $uri /index.html;
     }
 }

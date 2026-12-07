@@ -12,8 +12,11 @@
 
 (app) {
 	encode gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	reverse_proxy frontend:8080 {
 		header_up X-Forwarded-Proto https
+		header_up -X-Forwarded-Host
+		header_up -Forwarded
 	}
 }
 

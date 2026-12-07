@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { AlertTriangle, Check, Inbox, Loader2, X } from 'lucide-react'
 import type { BookingStatus, ReportEntry } from '../api/types'
 import { STATUS_BADGE, STATUS_LABELS } from '../lib/status'
@@ -118,7 +119,9 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
   }, [open])
   if (!open) return null
   const w = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' }[size]
-  return (
+  // Rendered on <body>, not where it is used: a popup opened from the (blurred, sticky) top bar would otherwise be
+  // sized and clipped to that bar instead of covering the whole page.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 sm:p-8" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} className={`card w-full ${w} my-auto`}>
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
@@ -128,7 +131,8 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
         <div className="max-h-[75vh] overflow-y-auto px-4 py-4">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

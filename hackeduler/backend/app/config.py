@@ -70,6 +70,9 @@ class Settings(BaseSettings):
 
     worker_interval_seconds: int = 30
     app_base_url: str = "http://localhost:8080"
+    # Host names / IPs this server answers to (comma separated; "*" = any, break-glass). deploy.sh fills it in.
+    # Empty = only the host of HACKEDULER_APP_BASE_URL plus localhost.
+    allowed_hosts: str = ""
 
     @property
     def effective_database_url(self) -> str:
