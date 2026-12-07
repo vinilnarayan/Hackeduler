@@ -49,6 +49,12 @@ def test_angle_brackets_rejected_in_comments(req1, data):
     assert ok.status_code in (200, 201)
 
 
+def test_angle_brackets_rejected_in_other_fields_but_not_passwords(req1, admin, data):
+    assert req1.post("/api/bookings", json={**booking_payload(data, start=MON), "application_name": "App <x>"}).status_code == 422
+    r = req1.post("/api/auth/login", json={"email": "a@b.co", "password": "Pa<ss>word-12345"})
+    assert r.status_code != 422
+
+
 def test_angle_brackets_rejected_in_reasons(req1, admin, data):
     b = req1.post("/api/bookings", json=booking_payload(data, start=MON)).json()
     r = admin.post(f"/api/admin/bookings/{b['id']}/reject", json={"reason": "no <b>slot</b>"})

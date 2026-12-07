@@ -1,5 +1,5 @@
-/** Comment boxes (textareas) do not accept the < and > characters: typing or pasting them is blocked. The server
- *  rejects them too. Put data-allow-angle on a textarea that really needs them. */
+/** Text fields (textareas and text-like inputs, not passwords) do not accept the < and > characters: typing or pasting
+ *  them is blocked. The server rejects them too. Put data-allow-angle on a field that really needs them. */
 const BAD = /[<>]/g
 let note: HTMLDivElement | null = null
 let timer: number | undefined
@@ -9,7 +9,7 @@ function hint() {
     note = document.createElement('div')
     note.setAttribute('role', 'status')
     note.className = 'fixed bottom-4 left-1/2 z-[70] -translate-x-1/2 rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white shadow-lg'
-    note.textContent = 'The < and > characters are not allowed in comments.'
+    note.textContent = 'The < and > characters are not allowed.'
     document.body.appendChild(note)
   }
   note.hidden = false
@@ -17,9 +17,12 @@ function hint() {
   timer = window.setTimeout(() => { if (note) note.hidden = true }, 2500)
 }
 
+const TEXT_TYPES = new Set(['text', 'search', 'email', 'url', 'tel', ''])
 const target = (e: Event) => {
   const t = e.target
-  return t instanceof HTMLTextAreaElement && !t.hasAttribute('data-allow-angle') ? t : null
+  if (t instanceof HTMLTextAreaElement) return t.hasAttribute('data-allow-angle') ? null : t
+  if (t instanceof HTMLInputElement && TEXT_TYPES.has((t.getAttribute('type') ?? '').toLowerCase()) && !t.hasAttribute('data-allow-angle')) return t
+  return null
 }
 
 export function installNoAngle(): () => void {
