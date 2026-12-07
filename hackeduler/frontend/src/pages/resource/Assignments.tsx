@@ -6,6 +6,7 @@ import type { Booking } from '../../api/types'
 import { ReportEditor } from '../../components/ReportEditor'
 import { ResourceDetailsEditor } from '../../components/ResourceDetailsEditor'
 import { Empty, ErrorState, KV, Modal, PageHeader, ReportLink, Spinner, StatusBadge } from '../../components/ui'
+import { STATUS_ROW } from '../../lib/status'
 import { fmt, fmtDateTime } from '../../lib/dates'
 import { useAsync } from '../../lib/useAsync'
 import { SortTh, useSort } from '../../components/SortTh'
@@ -36,7 +37,7 @@ export default function Assignments() {
           <table className="min-w-full divide-y divide-slate-200">
             <thead className="bg-slate-50"><tr><SortTh label="Booking ID" k="id" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Application" k="app" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Version" k="version" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Activity" k="activity" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Dates" k="dates" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="POC" k="poc" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Status" k="status" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Report" k="report" sort={tbl.sort} onToggle={tbl.toggle} /></tr></thead>
             <tbody className="divide-y divide-slate-100">{tbl.sorted.map((b) => (
-              <tr key={b.id} tabIndex={0} className="cursor-pointer hover:bg-slate-50" onClick={() => setSel(b.id)} onKeyDown={(e) => e.key === 'Enter' && setSel(b.id)}>
+              <tr key={b.id} tabIndex={0} className={`cursor-pointer ${STATUS_ROW[b.status]}`} onClick={() => setSel(b.id)} onKeyDown={(e) => e.key === 'Enter' && setSel(b.id)}>
                 <td className="td min-w-[17rem] font-mono text-xs break-all" title={b.id}>{b.id}</td><td className="td font-medium">{b.application_name}</td><td className="td whitespace-nowrap">{b.application_version}</td><td className="td">{b.activity_name}</td>
                 <td className="td whitespace-nowrap">{fmt(b.start_date)} – {fmt(b.end_date)}</td><td className="td text-xs">{b.poc_name}<div className="text-slate-500">{b.poc_email}</div></td>
                 <td className="td"><StatusBadge status={b.status} /></td>

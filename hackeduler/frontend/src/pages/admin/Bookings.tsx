@@ -7,7 +7,7 @@ import { AdminBookingModal } from '../../components/AdminBookingModal'
 import { SortTh, type SortState } from '../../components/SortTh'
 import { Empty, ErrorState, PageHeader, Pill, ScanPill, Spinner, StatusBadge, ReportLink } from '../../components/ui'
 import { fmt, fmtDateTime } from '../../lib/dates'
-import { STATUS_LABELS } from '../../lib/status'
+import { STATUS_LABELS, STATUS_ROW } from '../../lib/status'
 import { useAsync } from '../../lib/useAsync'
 
 export default function AdminBookings() {
@@ -64,7 +64,7 @@ export default function AdminBookings() {
             <thead className="bg-slate-50"><tr><SortTh label="Booking" k="id" sort={sort} onToggle={toggleSort} /><SortTh label="Application" k="application" sort={sort} onToggle={toggleSort} /><SortTh label="Version" k="version" sort={sort} onToggle={toggleSort} /><SortTh label="Product" k="product" sort={sort} onToggle={toggleSort} /><SortTh label="Activity" k="activity" sort={sort} onToggle={toggleSort} /><SortTh label="PCI" k="pci" sort={sort} onToggle={toggleSort} /><SortTh label="Resource / Engineer" k="resource" sort={sort} onToggle={toggleSort} /><SortTh label="Dates" k="dates" sort={sort} onToggle={toggleSort} /><SortTh label="POC" k="poc" sort={sort} onToggle={toggleSort} /><SortTh label="Requester" k="requester" sort={sort} onToggle={toggleSort} /><SortTh label="Submitted" k="submitted" sort={sort} onToggle={toggleSort} /><SortTh label="Status" k="status" sort={sort} onToggle={toggleSort} /><SortTh label="Report" k="report" sort={sort} onToggle={toggleSort} /></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {data.items.map((b) => (
-                <tr key={b.id} tabIndex={0} className="cursor-pointer hover:bg-slate-50" onClick={() => setSel(b.id)} onKeyDown={(e) => e.key === 'Enter' && setSel(b.id)}>
+                <tr key={b.id} tabIndex={0} className={`cursor-pointer ${STATUS_ROW[b.status]}`} onClick={() => setSel(b.id)} onKeyDown={(e) => e.key === 'Enter' && setSel(b.id)}>
                   <td className="td min-w-[17rem] font-mono text-xs break-all" title={b.id}>{b.id}</td>
                   <td className="td"><div className="font-medium">{b.application_name}</div><div className="mt-1"><ScanPill value={b.suitable_to_scan} /></div></td>
                   <td className="td whitespace-nowrap">{b.application_version}</td>

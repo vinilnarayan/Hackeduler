@@ -19,6 +19,16 @@ export const STATUS_BADGE: Record<BookingStatus, string> = {
   expired: 'bg-amber-100 text-amber-800 ring-amber-600/20',
 }
 
+/** Very light tint of the status colour for a whole table row (the badge keeps its stronger colour). */
+export const STATUS_ROW: Record<BookingStatus, string> = {
+  pending_approval: 'bg-blue-50/60 hover:bg-blue-100/70 dark:bg-blue-500/10 dark:hover:bg-blue-500/20',
+  approved: 'bg-emerald-50/60 hover:bg-emerald-100/70 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20',
+  rejected: 'bg-red-50/60 hover:bg-red-100/70 dark:bg-red-500/10 dark:hover:bg-red-500/20',
+  cancelled: 'bg-slate-100/70 hover:bg-slate-200/70 dark:bg-slate-500/10 dark:hover:bg-slate-500/20',
+  completed: 'bg-violet-50/60 hover:bg-violet-100/70 dark:bg-violet-500/10 dark:hover:bg-violet-500/20',
+  expired: 'bg-amber-50/60 hover:bg-amber-100/70 dark:bg-amber-500/10 dark:hover:bg-amber-500/20',
+}
+
 export const STATUS_CHART: Record<BookingStatus, string> = {
   pending_approval: '#2563eb',
   approved: '#059669',
