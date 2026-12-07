@@ -59,3 +59,15 @@ def test_angle_brackets_rejected_in_reasons(req1, admin, data):
     b = req1.post("/api/bookings", json=booking_payload(data, start=MON)).json()
     r = admin.post(f"/api/admin/bookings/{b['id']}/reject", json={"reason": "no <b>slot</b>"})
     assert r.status_code == 422
+
+
+def test_web_csp_has_no_unsafe_keywords():
+    """The web container's CSP must stay free of unsafe-inline / unsafe-eval, data: URLs and wildcards."""
+    import re
+    from pathlib import Path
+    conf = (Path(__file__).resolve().parents[2] / "frontend" / "security-headers.conf").read_text()
+    csp = re.search(r'add_header Content-Security-Policy "([^"]+)"', conf).group(1)
+    assert "unsafe-" not in csp and "data:" not in csp and "*" not in csp
+    directives = dict(d.strip().split(" ", 1) for d in csp.split(";") if d.strip())
+    assert directives["script-src"] == "'self'" and directives["style-src"] == "'self'"
+    assert "style-src-attr" not in directives and directives["frame-ancestors"] == "'none'"

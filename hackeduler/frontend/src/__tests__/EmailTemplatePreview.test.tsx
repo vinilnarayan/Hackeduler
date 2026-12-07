@@ -38,10 +38,10 @@ describe('Email template visual editor', () => {
     expect(screen.getByTestId('rich-editor').innerHTML).toContain('<h2>Hi</h2>')
     expect(screen.getByText(/older text style/)).toBeInTheDocument()
     const box = await screen.findByTestId('email-preview')
-    await waitFor(() => expect(box.querySelector('iframe')).not.toBeNull())
-    const frame = box.querySelector('iframe')!
-    expect(frame.getAttribute('sandbox')).toBe('')
-    expect(frame.getAttribute('srcdoc')).toContain('<strong>Bold</strong>')
+    await waitFor(() => expect(box.querySelector('[data-testid="email-preview-frame"]')).not.toBeNull())
+    expect(box.querySelector('iframe')).toBeNull()      // no iframe: the preview is rendered in an isolated shadow root
+    const frame = box.querySelector('[data-testid="email-preview-frame"]') as HTMLElement
+    await waitFor(() => expect(frame.shadowRoot?.innerHTML).toContain('<strong>Bold</strong>'))
     expect(box.textContent).toContain('Subject: Approved: <Application Name>')
     expect(box.textContent).toContain('Plain-text version')
     expect(api.post.mock.calls[0][1]).toMatchObject({ body_format: 'html', layout: 'classic', accent: '#0f2744' })
@@ -53,7 +53,7 @@ describe('Email template visual editor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Teal' }))
     await waitFor(() => expect(api.post).toHaveBeenLastCalledWith(expect.stringContaining('/preview'), expect.objectContaining({ layout: 'banner', accent: '#0f766e' })))
     fireEvent.click(screen.getByRole('button', { name: 'Phone' }))
-    const frame = (await screen.findByTestId('email-preview')).querySelector('iframe')!
+    const frame = (await screen.findByTestId('email-preview')).querySelector('[data-testid="email-preview-frame"]') as HTMLElement
     expect(frame.style.width).toBe('360px')
     expect(screen.getByLabelText('Custom colour')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /Navy|Blue|Cyan|Teal|Green|Olive|Amber|Rust|Red|Pink|Purple|Indigo|Slate|Black/ }).length).toBeGreaterThanOrEqual(12)
