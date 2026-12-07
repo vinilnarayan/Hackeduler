@@ -5,7 +5,7 @@ import logging
 import re
 import uuid
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -13,6 +13,7 @@ from sqlalchemy.exc import DBAPIError, OperationalError
 
 from .config import get_settings
 from .security import decode_session_token
+from .hostguard import host_allowed, reject_angle_brackets
 from .context import acting_admin_var, client_ip_var, request_id_var
 from .errors import ServiceError
 from .routers import admin_pending, admin_bookings, admin_config, admin_products, admin_reports, admin_team_calendar, auth, integrations, requester, resource, sso
@@ -30,6 +31,7 @@ app = FastAPI(
     docs_url="/api/docs",
     redoc_url="/api/redoc",
     openapi_url="/api/openapi.json",
+    dependencies=[Depends(reject_angle_brackets)],
 )
 
 if settings.cors_origins and not settings.is_production:
@@ -44,6 +46,9 @@ REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9\-_.]{1,64}$")
 async def request_context(request: Request, call_next):
     rid = request.headers.get("X-Request-ID")
     rid = rid if rid and REQUEST_ID_RE.match(rid) else str(uuid.uuid4())
+    if not host_allowed(request.headers.get("host")):
+        return JSONResponse({"error": {"code": "invalid_host", "message": "Invalid host header."}}, 400,
+                            headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
     ip = request.client.host if request.client else "unknown"
     request_id_var.set(rid)
     client_ip_var.set(ip)
@@ -60,7 +65,7 @@ async def request_context(request: Request, call_next):
     resp.headers["Cache-Control"] = "no-store"
     if not request.url.path.startswith("/api/docs") and not request.url.path.startswith("/api/redoc"):
         resp.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
-    if settings.is_production:
+    if settings.is_production or request.headers.get("x-forwarded-proto", "").lower() == "https":
         resp.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return resp
 

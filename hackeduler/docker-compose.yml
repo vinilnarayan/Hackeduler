@@ -45,6 +45,9 @@ services:
 
   frontend:
     build: ./frontend
+    environment:
+      # pattern of host names this server answers to; deploy.sh derives it from HACKEDULER_ALLOWED_HOSTS
+      HACKEDULER_ALLOWED_HOSTS_RE: ${HACKEDULER_ALLOWED_HOSTS_RE:-.*}
     ports:
       # Host port the app is served on (HACKEDULER_HTTP_PORT). HACKEDULER_BIND_ADDRESS=127.0.0.1 keeps it
       # private to the server, e.g. when an existing nginx/Apache/IIS on the host proxies a DNS name to it.

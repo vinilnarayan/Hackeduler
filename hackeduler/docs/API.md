@@ -254,3 +254,6 @@ Admin: `GET/PUT /api/admin/integrations/spark` (`enabled`, `base_url`, `allowed_
 
 ### Engineer pending actions
 `GET /api/admin/pending-actions` (admin only). Returns `as_of`, `counts` (`total`, `complete`, `report`, `engineers_with_items`, `engineers_without_items`) and `engineers[]` (`resource_id`, `code`, `name`, `items[]`). Item `kind` is `complete` (approved, end date passed) or `report` (completed, no report shared); items carry `booking_id`, `application_name`, `application_version`, `activity_name`, `start_date`, `end_date`, `days_since_end`, `status`. A booking with several engineers appears under each.
+
+### Host header and comment characters
+Requests whose `Host` is not in the allowed list (`HACKEDULER_ALLOWED_HOSTS`, filled by `deploy.sh`) get `400 {"error":{"code":"invalid_host"}}`. JSON request fields `comments`, `additional_comments`, `report_comments`, `reason`, `rejection_reason`, `cancellation_reason`, `inactive_reason`, `note`, `notes` and `resolution_note` containing `<` or `>` get `422 validation_error` ("Comments cannot contain the < or > characters.").
