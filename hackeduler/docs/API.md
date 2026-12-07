@@ -257,3 +257,6 @@ Admin: `GET/PUT /api/admin/integrations/spark` (`enabled`, `base_url`, `allowed_
 
 ### Host header and comment characters
 Requests whose `Host` is not in the allowed list (`HACKEDULER_ALLOWED_HOSTS`, filled by `deploy.sh`) get `400 {"error":{"code":"invalid_host"}}`. Any text field in a JSON request body containing `<` or `>` gets `422 validation_error` ("Fields cannot contain the < or > characters."). Exempt: fields whose name contains `password`, `secret`, `token` or `api_key`, and the rich-text e-mail/activity editors (`*_template`, `details`, `initiation_details*`).
+
+### Change-request emails
+The admin email "Cancellation / reschedule request" names the person who sent the request (the booking owner or a POC) as **Requester**, and `GET /api/admin/change-requests` items carry `requested_by_name`.

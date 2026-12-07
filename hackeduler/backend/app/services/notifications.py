@@ -19,7 +19,7 @@ from typing import Any, NamedTuple
 from sqlalchemy.orm import Session
 
 from ..emailutil import split_emails
-from ..models import Booking, BookingStatus, EmailNotificationLog, EmailTemplate
+from ..models import Booking, BookingStatus, EmailNotificationLog, EmailTemplate, User
 from . import settings_service
 
 PLACEHOLDER_RE = re.compile(r"\{\{\s*([A-Za-z][A-Za-z0-9 _/\-]*?)\s*\}\}")
@@ -405,8 +405,12 @@ def notify_impacted(db: Session, b: Booking, summary: str) -> None:
     enqueue_poc(db, "booking_impacted_poc", poc_recipients(db, b), booking_context(b, **{"Change Summary": summary}), b.id)
 
 
-def notify_change_request(db: Session, b: Booking, summary: str, reason: str) -> None:
-    enqueue_admins(db, "change_request_admin", booking_context(b, **{"Change Summary": summary, "Reason": reason}), b.id)
+def notify_change_request(db: Session, b: Booking, summary: str, reason: str, actor: User | None = None) -> None:
+    """To admins. "Requester" is the person who sent this request (the booking's requester or a POC), not the owner."""
+    extra: dict[str, Any] = {"Change Summary": summary, "Reason": reason}
+    if actor is not None:
+        extra["Requester"] = actor.full_name
+    enqueue_admins(db, "change_request_admin", booking_context(b, **extra), b.id)
 
 
 def notify_expired(db: Session, b: Booking) -> None:
