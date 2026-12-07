@@ -9,7 +9,7 @@ vi.mock('../lib/toast', () => ({ useToast: () => vi.fn() }))
 import Integrations from '../pages/admin/Integrations'
 import { ReportHistory } from '../components/ui'
 
-const cfg = { enabled: false, has_key: false, key_prefix: null, key_created_at: null, key_last_used_at: null, base_url: null, allowed_ips: [], allowed_hosts: ['sharepoint.com'], endpoint: 'http://x/api/integrations/spark/reports',
+const cfg = { enabled: false, complete_enabled: false, status_endpoint: 'http://x/api/integrations/spark/bookings/status', has_key: false, key_prefix: null, key_created_at: null, key_last_used_at: null, base_url: null, allowed_ips: [], allowed_hosts: ['sharepoint.com'], endpoint: 'http://x/api/integrations/spark/reports',
   recent_calls: [{ at: '2026-12-04T10:00:00Z', result: 'duplicate', status: 200, ip: '10.0.0.5', booking_id: 'abcdef12-0000', report_type: 'Met Report' }] }
 
 describe('Integrations page', () => {
@@ -33,6 +33,19 @@ describe('Integrations page', () => {
     fireEvent.change(screen.getByLabelText('Where Spark calls from (allowed IP addresses)'), { target: { value: '10.20.0.15' } })
     fireEvent.click(screen.getByText('Save'))
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/api/admin/integrations/spark', { base_url: 'http://hackeduler.internal:8080', allowed_ips: ['10.20.0.15'], allowed_hosts: ['sharepoint.com'] }))
+  })
+})
+
+describe('Spark: mark completed', () => {
+  it('has its own switch and shows the endpoint', async () => {
+    api.get.mockResolvedValue({ ...cfg, has_key: true, recent_calls: [{ at: '2026-12-07T11:00:00Z', call: 'status', result: 'completed', status: 200, ip: '10.0.0.5', booking_id: 'abcdef12-0000' }] })
+    api.put.mockResolvedValue(cfg)
+    render(<MemoryRouter><Integrations /></MemoryRouter>)
+    expect(await screen.findByText(/Spark – mark bookings completed/)).toBeTruthy()
+    expect(screen.getByText(/bookings\/status/)).toBeTruthy()
+    expect(screen.getByText('Mark completed')).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('Accept “Completed” from Spark'))
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/api/admin/integrations/spark', { complete_enabled: true }))
   })
 })
 

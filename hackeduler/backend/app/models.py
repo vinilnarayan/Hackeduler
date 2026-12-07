@@ -494,6 +494,7 @@ class SparkIntegration(Base):
     __tablename__ = "spark_integration"
     id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, default=1)
     enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    complete_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")   # Spark may mark bookings completed
     key_hash: Mapped[str | None] = mapped_column(Text)
     key_prefix: Mapped[str | None] = mapped_column(Text)
     key_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

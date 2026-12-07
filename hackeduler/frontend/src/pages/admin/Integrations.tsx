@@ -6,9 +6,9 @@ import { fmtDateTime } from '../../lib/dates'
 import { useToast } from '../../lib/toast'
 import { useAsync } from '../../lib/useAsync'
 
-interface Call { at: string; result: 'saved' | 'duplicate' | 'rejected'; status: number; ip?: string; code?: string; booking_id?: string; report_name?: string; report_type?: string }
+interface Call { at: string; call?: 'status'; result: 'saved' | 'duplicate' | 'rejected' | 'completed' | 'already_completed'; status: number; ip?: string; code?: string; booking_id?: string; report_name?: string; report_type?: string }
 interface SparkCfg {
-  enabled: boolean; has_key: boolean; key_prefix: string | null; key_created_at: string | null; key_last_used_at: string | null
+  enabled: boolean; complete_enabled: boolean; status_endpoint: string; has_key: boolean; key_prefix: string | null; key_created_at: string | null; key_last_used_at: string | null
   base_url: string | null; allowed_ips: string[]; allowed_hosts: string[]; endpoint: string; recent_calls: Call[]
 }
 
@@ -16,6 +16,8 @@ const RESULT: Record<string, { label: string; cls: string }> = {
   saved: { label: 'Saved', cls: 'bg-green-100 text-green-800' },
   duplicate: { label: 'Repeat, ignored', cls: 'bg-slate-100 text-slate-600' },
   rejected: { label: 'Refused', cls: 'bg-red-100 text-red-800' },
+  completed: { label: 'Completed', cls: 'bg-violet-100 text-violet-800' },
+  already_completed: { label: 'Already completed, no change', cls: 'bg-slate-100 text-slate-600' },
 }
 
 export default function IntegrationsPage() {
@@ -93,16 +95,32 @@ export default function IntegrationsPage() {
         </div>
       )}
 
+      <section className="card space-y-3 p-4">
+        <div className="flex items-center justify-between">
+          <h2 className="flex items-center gap-2 text-sm font-semibold"><Plug className="h-4 w-4" />Spark – mark bookings completed {c.complete_enabled ? <Pill className="bg-green-100 text-green-800">On</Pill> : <Pill>Off</Pill>}</h2>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={c.complete_enabled} disabled={busy} onChange={(e) => run(() => put('/api/admin/integrations/spark', { complete_enabled: e.target.checked }), e.target.checked ? 'Marking completed from Spark is on' : 'Marking completed from Spark is off')} />
+            Accept “Completed” from Spark
+          </label>
+        </div>
+        <p className="text-sm text-slate-600">When a resource moves a job to <b>Ready for Review</b> in Spark, Spark tells Hackeduler and the booking becomes <b>Completed</b>. Only approved bookings are completed (the end date does not matter), a repeat call changes nothing, and nobody is emailed. It uses the same API key and “Where Spark calls from” list as the report feed. The report link follows later, from the report feed, once the report is approved.</p>
+        <div><div className="label">Endpoint</div>
+          <div className="flex items-center gap-2"><code className="input flex-1 truncate font-mono text-xs" title={c.status_endpoint}>POST {c.status_endpoint}</code>
+            <button className="btn-secondary" aria-label="Copy status endpoint" onClick={() => { navigator.clipboard?.writeText(c.status_endpoint).catch(() => undefined); toast('success', 'Endpoint copied') }}><Copy className="h-4 w-4" /></button></div></div>
+        <pre className="overflow-x-auto rounded-md bg-slate-100 p-3 text-xs">{`X-API-Key: <the key from above>\nContent-Type: application/json\n\n{ "booking_id": "<booking id>", "status": "Completed", "comments": "Ready for Review in Spark" }`}</pre>
+      </section>
+
       <section className="card p-4">
         <h2 className="mb-2 text-sm font-semibold">Recent calls from Spark</h2>
         {c.recent_calls.length === 0 ? <p className="text-sm text-slate-500">No calls yet.</p> : (
           <div className="overflow-x-auto"><table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-slate-500"><th className="py-1 pr-3">When</th><th className="pr-3">Result</th><th className="pr-3">Report</th><th className="pr-3">Booking</th><th>Called from</th></tr></thead>
+            <thead><tr className="text-left text-xs text-slate-500"><th className="py-1 pr-3">When</th><th className="pr-3">Result</th><th className="pr-3">Call</th><th className="pr-3">Report</th><th className="pr-3">Booking</th><th>Called from</th></tr></thead>
             <tbody>{c.recent_calls.map((r, i) => (
               <tr key={i} className="border-t border-slate-100">
                 <td className="py-1 pr-3 whitespace-nowrap">{fmtDateTime(r.at)}</td>
                 <td className="pr-3"><Pill className={RESULT[r.result]?.cls}>{RESULT[r.result]?.label ?? r.result}</Pill>{r.result === 'rejected' && <span className="ml-1 text-xs text-slate-500">{r.status} {r.code}</span>}</td>
-                <td className="pr-3">{r.report_type ?? r.report_name ?? '—'}</td>
+                <td className="pr-3">{r.call === 'status' ? 'Mark completed' : 'Report'}</td>
+                <td className="pr-3">{r.call === 'status' ? '—' : r.report_type ?? r.report_name ?? '—'}</td>
                 <td className="pr-3 font-mono text-xs">{r.booking_id ? r.booking_id.slice(0, 8) + '…' : '—'}</td>
                 <td className="font-mono text-xs">{r.ip ?? '—'}{r.ip && !list(ips).includes(r.ip) && <button className="btn-ghost ml-2 px-1.5 py-0 text-[11px] underline" onClick={() => setIps((v) => [...list(v), r.ip!].join('\n'))}>Allow</button>}</td>
               </tr>))}</tbody></table></div>

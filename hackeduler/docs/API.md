@@ -260,3 +260,25 @@ Requests whose `Host` is not in the allowed list (`HACKEDULER_ALLOWED_HOSTS`, fi
 
 ### Change-request emails
 The admin email "Cancellation / reschedule request" names the person who sent the request (the booking owner or a POC) as **Requester**, and `GET /api/admin/change-requests` items carry `requested_by_name`.
+
+### Spark: mark a booking completed (`POST /api/integrations/spark/bookings/status`)
+When a resource moves a job to **Ready for Review** in Spark, Spark calls this to complete the booking. Same `X-API-Key` header and "Where Spark calls from" list as the report feed; it has its own switch (Admin → Integrations → Spark – mark bookings completed, **off by default**).
+
+```
+POST /api/integrations/spark/bookings/status
+X-API-Key: hk_spark_...
+Content-Type: application/json
+
+{ "booking_id": "<booking id>", "status": "Completed", "comments": "Ready for Review in Spark" }
+```
+| Situation | HTTP | Answer |
+|---|---|---|
+| Approved booking | 200 | `{"status":"completed","booking_id":"..."}` |
+| Already completed (retry) | 200 | `{"status":"already_completed",...}`, nothing changes |
+| Pending / rejected / cancelled / expired | 409 | `invalid_state` |
+| Unknown booking | 404 | `not_found` |
+| `status` is not "Completed" | 422 | `invalid_status` |
+| Wrong/missing key | 401 | `invalid_api_key` |
+| Address not allowed / switch off | 403 | `ip_not_allowed` / `integration_disabled` |
+
+The end date does not matter, no email is sent, the status history reads "Marked completed by Spark (Ready for Review)", and the audit log records `booking.completed` with source `spark`. The report call (`/reports`) is made afterwards, when the report is approved; it accepts approved and completed bookings.
