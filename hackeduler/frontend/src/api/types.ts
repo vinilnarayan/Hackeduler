@@ -182,6 +182,7 @@ export interface ReportEntry {
 }
 
 export interface AdminBooking extends Booking {
+  deleted_at?: string | null; deleted_by_name?: string | null; deleted_reason?: string | null   // set when an admin deleted the booking
   suitable_to_scan?: boolean | null       // admin's decision; null / missing = not decided yet
   resource_code: string | null
   engineer_name: string | null

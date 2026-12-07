@@ -282,3 +282,8 @@ Content-Type: application/json
 | Address not allowed / switch off | 403 | `ip_not_allowed` / `integration_disabled` |
 
 The end date does not matter, no email is sent, the status history reads "Marked completed by Spark (Ready for Review)", and the audit log records `booking.completed` with source `spark`. The report call (`/reports`) is made afterwards, when the report is approved; it accepts approved and completed bookings.
+
+### Delete / restore a booking (admin only)
+- `POST /api/admin/bookings/{id}/delete` body `{"reason": "..."}` (required): soft delete. The booking disappears from every screen, report, calendar, count and API (requester, engineer, Spark), its reservation days are freed, open conflicts and pending change requests on it are closed, **nobody is emailed**. Nothing is erased: the row, status history and audit entry (`booking.deleted`) stay.
+- `POST /api/admin/bookings/{id}/restore`: brings it back with the status it had and re-reserves its days; `409 resource_unavailable` if someone else has booked them meanwhile. Audit: `booking.restored`.
+- `GET /api/admin/bookings?include_deleted=true` lists deleted bookings too (`deleted_at`, `deleted_by_name`, `deleted_reason`); `GET /api/admin/bookings/{id}` opens a deleted booking for an admin. Everyone else gets 404; non-admins get 403 on the two POSTs.

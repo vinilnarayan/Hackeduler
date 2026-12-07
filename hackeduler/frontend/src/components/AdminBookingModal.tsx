@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Check, Pencil, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Check, Pencil, RotateCcw, Trash2, X } from 'lucide-react'
 import { get, patch, post, validationMessage } from '../api/client'
 import type { ActivityType, AdminBooking, AuditEntry, AvailabilityResult, ForcePayload, Product, RangeResult, ResourceAdmin } from '../api/types'
 import { fmt, fmtDateTime } from '../lib/dates'
@@ -53,7 +53,7 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
   const toast = useToast()
   const { data, error, loading, reload } = useAsync<any>(() => get(`/api/admin/bookings/${bookingId}`), [bookingId])
   const [tab, setTab] = useState<'overview' | 'edit' | 'audit' | 'conflicts' | 'emails'>('overview')
-  const [dlg, setDlg] = useState<null | 'approve' | 'reject' | 'cancel' | 'complete'>(null)
+  const [dlg, setDlg] = useState<null | 'approve' | 'reject' | 'cancel' | 'complete' | 'delete' | 'restore'>(null)
   const [scan, setScan] = useState<'' | 'yes' | 'no'>('')       // the admin's answer in the Approve dialog; no default, it must be chosen
   useEffect(() => { if (dlg === 'approve') setScan('') }, [dlg])
   const force = useForceFlow()
@@ -62,7 +62,8 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
   if (error) return <Modal open onClose={onClose} title="Booking"><ErrorState message={error} onRetry={reload} /></Modal>
   if (loading || !data) return <Modal open onClose={onClose} title="Booking"><Spinner /></Modal>
   const b: AdminBooking = data.booking
-  const active = b.status === 'pending_approval' || b.status === 'approved'
+  const deleted = !!b.deleted_at
+  const active = !deleted && (b.status === 'pending_approval' || b.status === 'approved')
 
   const approve = () => force.run((f?: ForcePayload) => post(`/api/admin/bookings/${b.id}/approve`, { suitable_to_scan: scan === 'yes', ...(f ? { force: f } : {}) }), () => { toast('success', 'Booking approved; POC notified'); setDlg(null); changed() })
 
@@ -70,11 +71,14 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
   return (
     <Modal open onClose={onClose} size="xl" title={<span className="flex flex-wrap items-center gap-2">{b.application_name} <StatusBadge status={b.status} />{b.is_force_allocated && <Pill className="bg-red-100 text-red-800">Force allocated</Pill>}{b.needs_review && <Pill className="bg-amber-100 text-amber-800"><AlertTriangle className="h-3 w-3" />Needs review</Pill>}</span>}
       footer={<>
-        {b.status === 'pending_approval' && <><button className="btn-success" onClick={() => setDlg('approve')}><Check className="h-4 w-4" />Approve</button><button className="btn-danger" onClick={() => setDlg('reject')}><X className="h-4 w-4" />Reject</button></>}
-        {b.status === 'approved' && !b.requires_resource && <button className="btn-success" onClick={() => setDlg('complete')}><Check className="h-4 w-4" />Mark completed</button>}
+        {deleted && <button className="btn-primary" onClick={() => setDlg('restore')}><RotateCcw className="h-4 w-4" />Restore booking</button>}
+        {!deleted && b.status === 'pending_approval' && <><button className="btn-success" onClick={() => setDlg('approve')}><Check className="h-4 w-4" />Approve</button><button className="btn-danger" onClick={() => setDlg('reject')}><X className="h-4 w-4" />Reject</button></>}
+        {!deleted && b.status === 'approved' && !b.requires_resource && <button className="btn-success" onClick={() => setDlg('complete')}><Check className="h-4 w-4" />Mark completed</button>}
         {active && <button className="btn-secondary" onClick={() => setDlg('cancel')}><Trash2 className="h-4 w-4" />Cancel booking</button>}
-        <button className="btn-secondary" onClick={() => setTab('edit')}><Pencil className="h-4 w-4" />Modify</button>
+        {!deleted && <button className="btn-secondary" onClick={() => setTab('edit')}><Pencil className="h-4 w-4" />Modify</button>}
+        {!deleted && <button className="btn-secondary text-red-700" onClick={() => setDlg('delete')}><Trash2 className="h-4 w-4" />Delete booking</button>}
       </>}>
+      {deleted && <div role="status" className="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900"><b>Deleted</b> on {fmtDateTime(b.deleted_at!)} by {b.deleted_by_name ?? 'an administrator'}{b.deleted_reason ? <> — “{b.deleted_reason}”</> : null}. It is hidden from everyone else and its resource days are free. Restore it to bring it back.</div>}
       <div className="mb-3 flex flex-wrap gap-1 border-b border-slate-200" role="tablist">
         {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${tab === k ? 'border-accent font-medium text-blue-800' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>{l}</button>)}
       </div>
@@ -157,6 +161,12 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
       <ConfirmDialog open={dlg === 'cancel'} title="Cancel booking" tone="danger" confirmLabel="Cancel booking" requireReason reasonLabel="Cancellation reason" onClose={() => setDlg(null)}
         message={b.status === 'approved' ? 'This is an approved booking. The POC will be notified and the resource released.' : 'The pending reservation will be released.'}
         onConfirm={async (reason) => { try { await post(`/api/admin/bookings/${b.id}/cancel`, { reason }); toast('success', 'Booking cancelled'); setDlg(null); changed() } catch (e) { toast('error', validationMessage(e)) } }} />
+      <ConfirmDialog open={dlg === 'delete'} title="Delete booking?" tone="danger" confirmLabel="Delete booking" requireReason reasonLabel="Reason" typeToConfirm="DELETE" onClose={() => setDlg(null)}
+        message={<>This removes <b>{b.application_name}</b> from every screen, report and calendar and frees its resource days. <b>Nobody is emailed</b> (use “Cancel booking” if the requester should be told). It stays in the audit log and an admin can restore it.</>}
+        onConfirm={async (reason) => { try { await post(`/api/admin/bookings/${b.id}/delete`, { reason }); toast('success', 'Booking deleted'); setDlg(null); changed() } catch (e) { toast('error', validationMessage(e)) } }} />
+      <ConfirmDialog open={dlg === 'restore'} title="Restore booking?" tone="primary" confirmLabel="Restore booking" onClose={() => setDlg(null)}
+        message="The booking comes back with the status it had and its resource days are reserved again. This fails if someone else has since booked those days."
+        onConfirm={async () => { try { await post(`/api/admin/bookings/${b.id}/restore`, {}); toast('success', 'Booking restored'); setDlg(null); changed() } catch (e) { toast('error', validationMessage(e)) } }} />
       <ConfirmDialog open={dlg === 'complete'} title="Mark completed" tone="success" confirmLabel="Mark completed" requireReason={false} reasonLabel="Note (optional)" onClose={() => setDlg(null)}
         message="Confirm that this activity has been carried out."
         onConfirm={async (note) => { try { await post(`/api/admin/bookings/${b.id}/complete`, { note: note || null }); toast('success', 'Booking marked completed'); setDlg(null); changed() } catch (e) { toast('error', validationMessage(e)) } }} />

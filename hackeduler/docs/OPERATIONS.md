@@ -335,3 +335,6 @@ Booking rows in Admin Bookings, My Bookings and My Assignments carry a very ligh
 
 ## Spark marks bookings completed
 Admin → Integrations → **Spark – mark bookings completed** (off by default; needs the Spark API key). Spark calls `POST /api/integrations/spark/bookings/status` with the booking id and `"Completed"` when a job reaches *Ready for Review*. Only approved bookings are completed. Migration 0029 adds the switch; run `./deploy.sh`.
+
+## Deleting and restoring bookings (admin only)
+Admin → Bookings → open a booking → **Delete booking** (reason + type `DELETE`). It is a soft delete: hidden from everyone, resource days freed, no email, kept in the database and the audit log. Tick **Show deleted bookings** to see them (greyed); open one and press **Restore booking** to bring it back (refused if its days were booked again meanwhile). Migration 0030 adds three empty columns; existing bookings are untouched. To erase rows physically (test data) use `scripts/delete-test-bookings.sql`.

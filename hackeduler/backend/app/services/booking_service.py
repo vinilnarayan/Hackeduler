@@ -29,6 +29,7 @@ from ..models import (
     ActivityType,
     Booking,
     BookingChangeRequest,
+    BookingConflict,
     BookingResourceLock,
     BookingStatus,
     BookingStatusHistory,
@@ -954,6 +955,58 @@ def cancel(db: Session, actor: User, booking_id: uuid.UUID, reason: str) -> Book
                  previous=prev, new=audit.booking_snapshot(b), reason=reason)
     if was_approved:
         notifications.notify_cancelled(db, b, reason)
+    return b
+
+
+def delete_booking(db: Session, admin: User, booking_id: uuid.UUID, reason: str) -> Booking:
+    """Admin only. Soft delete: the booking disappears from every screen and its reservation days are freed, but the
+    row, its history and the audit trail stay (so it can be restored). Nobody is emailed."""
+    reason = _clean_text(reason, "Reason", max_len=2000)
+    b = lock_booking(db, booking_id)                      # already-deleted bookings are "not found" here
+    prev = audit.booking_snapshot(b)
+    now = now_utc()
+    db.execute(update(BookingResourceLock).where(BookingResourceLock.booking_id == b.id,
+                                                 BookingResourceLock.lock_status.in_(LockStatus.ACTIVE))
+               .values(lock_status=LockStatus.RELEASED, updated_at=now))
+    # open conflicts and pending change requests on a deleted booking cannot be acted on any more
+    for c in db.scalars(select(BookingConflict).where(
+            BookingConflict.status == "open",
+            (BookingConflict.booking_id == b.id) | (BookingConflict.conflicting_booking_id == b.id))).unique():
+        c.status, c.resolution_note, c.resolved_by, c.resolved_at = "resolved", "Booking deleted", admin.id, now
+    for cr in db.scalars(select(BookingChangeRequest).where(BookingChangeRequest.booking_id == b.id,
+                                                            BookingChangeRequest.status == "pending")).unique():
+        cr.status, cr.decided_by, cr.decided_at, cr.decision_note = "rejected", admin.id, now, "Booking deleted"
+    b.deleted_at, b.deleted_by, b.deleted_reason, b.expires_at = now, admin.id, reason, None
+    db.flush()
+    audit.record(db, "booking.deleted", admin, entity_type="booking", entity_id=b.id, booking_id=b.id,
+                 previous=prev, new={"deleted": True, "deleted_reason": reason}, reason=reason)
+    return b
+
+
+def restore_booking(db: Session, admin: User, booking_id: uuid.UUID) -> Booking:
+    """Admin only. Brings a deleted booking back with the status it had. Fails (409) if its resource days were taken meanwhile."""
+    b = db.scalars(select(Booking).where(Booking.id == booking_id).with_for_update(of=Booking)
+                   .execution_options(populate_existing=True, include_deleted=True)).unique().first()
+    if b is None:
+        raise not_found("Booking")
+    if b.deleted_at is None:
+        raise conflict("This booking is not deleted.", "invalid_state")
+    prev = {"deleted": True, "deleted_reason": b.deleted_reason}
+    if b.status in (BookingStatus.PENDING, BookingStatus.APPROVED, BookingStatus.COMPLETED):
+        lock_status = LockStatus.PENDING if b.status == BookingStatus.PENDING else LockStatus.CONFIRMED
+        try:
+            with db.begin_nested():
+                db.execute(update(BookingResourceLock).where(BookingResourceLock.booking_id == b.id,
+                                                             BookingResourceLock.lock_status == LockStatus.RELEASED,
+                                                             BookingResourceLock.updated_at == b.deleted_at)
+                           .values(lock_status=lock_status, updated_at=now_utc()))
+        except IntegrityError:
+            raise conflict("The resource is no longer free on some of this booking's days, so it cannot be restored as it was.",
+                           "resource_unavailable") from None
+    b.deleted_at = b.deleted_by = b.deleted_reason = None
+    db.flush()
+    audit.record(db, "booking.restored", admin, entity_type="booking", entity_id=b.id, booking_id=b.id,
+                 previous=prev, new={"deleted": False})
     return b
 
 

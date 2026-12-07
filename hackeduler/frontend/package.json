@@ -2,7 +2,7 @@
   "name": "hackeduler-frontend",
   "private": true,
   "version": "1.0.0",
-  "appBuild": 6,
+  "appBuild": 7,
   "type": "module",
   "scripts": {
     "dev": "vite",

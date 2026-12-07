@@ -470,6 +470,9 @@ class BookingRequesterOut(BaseModel):
 
 
 class BookingAdminOut(BookingRequesterOut):
+    deleted_at: datetime | None = None
+    deleted_by_name: str | None = None
+    deleted_reason: str | None = None
     suitable_to_scan: bool | None = None   # None = not decided
     resource_code: str | None
     engineer_name: str | None
@@ -536,6 +539,8 @@ def booking_admin_out(b, pending_cr=None, open_conflicts: int = 0) -> BookingAdm
         is_force_allocated=b.is_force_allocated, needs_review=b.needs_review, duration_overridden=b.duration_overridden,
         base_duration_snapshot=b.base_duration_snapshot, approved_by=b.approved_by, approved_at=b.approved_at,
         rejected_by=b.rejected_by, rejected_at=b.rejected_at, cancelled_by=b.cancelled_by, cancelled_at=b.cancelled_at,
+        deleted_at=b.deleted_at, deleted_reason=b.deleted_reason,
+        deleted_by_name=(b.deleted_by_user.full_name if b.deleted_by_user else None),
         version=b.version, open_conflicts=open_conflicts, initiation_email_sent_at=b.initiation_email_sent_at,
         extra_resources=[{"id": str(r.id), "code": r.code, "display_name": r.display_name, "engineer_name": r.engineer_name}
                          for r in b.extra_resources],

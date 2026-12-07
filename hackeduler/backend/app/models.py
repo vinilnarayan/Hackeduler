@@ -318,6 +318,11 @@ class Booking(Base):
     cancelled_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancellation_reason: Mapped[str | None] = mapped_column(Text)
+    # Soft delete (admin only): a deleted booking is hidden everywhere (see db.py) but nothing is erased.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    deleted_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
+    deleted_reason: Mapped[str | None] = mapped_column(Text)
+    deleted_by_user: Mapped["User | None"] = relationship(foreign_keys=[deleted_by], lazy="select")
     version: Mapped[int] = mapped_column(Integer, default=1)
     # Report sharing: set by the assigned engineer (or an admin)
     report_shared: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -393,7 +398,7 @@ class BookingChangeRequest(Base):
     decision_note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    booking: Mapped[Booking] = relationship(lazy="joined")
+    booking: Mapped[Booking] = relationship(lazy="joined", innerjoin=True)
     requested_by_user: Mapped["User"] = relationship(foreign_keys=[requested_by], lazy="joined")
 
 
@@ -434,7 +439,7 @@ class BookingConflict(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    booking: Mapped[Booking] = relationship(foreign_keys=[booking_id], lazy="joined")
+    booking: Mapped[Booking] = relationship(foreign_keys=[booking_id], lazy="joined", innerjoin=True)
     conflicting_booking: Mapped[Booking | None] = relationship(foreign_keys=[conflicting_booking_id], lazy="joined")
     resource: Mapped[SecurityResource | None] = relationship(lazy="joined")
 
