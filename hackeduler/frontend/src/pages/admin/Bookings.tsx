@@ -16,6 +16,7 @@ export default function AdminBookings() {
   // 'report' filter -> API params: shared / not_shared / V1 / Met
   const reportQs = f.report === 'shared' ? { report_shared: 'true' } : f.report === 'not_shared' ? { report_shared: 'false' } : f.report ? { report_shared: 'true', report_type: f.report } : {}
   const { report: _r, ...fApi } = f
+  const showDeleted = sp.get('deleted') === '1'
   const set = (k: keyof typeof f, v: string) => { const n = new URLSearchParams(sp); v ? n.set(k, v) : n.delete(k); setSp(n, { replace: true }) }
   const [page, setPage] = useState(0)
   const sort: SortState | null = f.sort_by ? { key: f.sort_by, dir: f.sort_dir === 'desc' ? 'desc' : 'asc' } : null
@@ -28,7 +29,7 @@ export default function AdminBookings() {
   const sel = sp.get('booking')
   const setSel = (id: string | null) => { const n = new URLSearchParams(sp); if (id) n.set('booking', id); else n.delete('booking'); setSp(n, { replace: true }) }
   const PAGE = 50
-  const { data, error, loading, reload } = useAsync<{ total: number; items: AdminBooking[]; summary?: { total: number; pci: number; non_pci: number; report_shared: number; report_not_shared: number } }>(() => get('/api/admin/bookings' + qs({ ...fApi, ...reportQs, limit: PAGE, offset: page * PAGE })), [sp.toString(), page])
+  const { data, error, loading, reload } = useAsync<{ total: number; items: AdminBooking[]; summary?: { total: number; pci: number; non_pci: number; report_shared: number; report_not_shared: number } }>(() => get('/api/admin/bookings' + qs({ ...fApi, ...reportQs, ...(showDeleted ? { include_deleted: 'true' } : {}), limit: PAGE, offset: page * PAGE })), [sp.toString(), page])
   const resources = useAsync<ResourceAdmin[]>(() => get('/api/admin/resources'))
   const acts = useAsync<ActivityType[]>(() => get('/api/admin/activity-types'))
   const products = useAsync<Product[]>(() => get('/api/admin/products'))
@@ -47,6 +48,7 @@ export default function AdminBookings() {
       </div>
       <div className="card mb-3 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-5">
         <label className="relative sm:col-span-2"><span className="sr-only">Search</span><Search className="absolute top-2 left-2 h-4 w-4 text-slate-400" /><input className="input pl-8" placeholder="Booking ID, application, version, POC…" value={f.q} onChange={(e) => set('q', e.target.value)} /></label>
+        <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={showDeleted} onChange={(e) => { const n = new URLSearchParams(sp); e.target.checked ? n.set('deleted', '1') : n.delete('deleted'); setPage(0); setSp(n, { replace: true }) }} />Show deleted bookings</label>
         <select className="input" aria-label="Status" value={f.status} onChange={(e) => set('status', e.target.value)}><option value="">All statuses</option>{Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select className="input" aria-label="Resource" value={f.resource_id} onChange={(e) => set('resource_id', e.target.value)}><option value="">All resources</option>{resources.data?.map((r) => <option key={r.id} value={r.id}>{r.display_name} – {r.engineer_name}</option>)}</select>
         <select className="input" aria-label="Product" value={f.product_id} onChange={(e) => set('product_id', e.target.value)}><option value="">All products</option>{products.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
@@ -64,7 +66,7 @@ export default function AdminBookings() {
             <thead className="bg-slate-50"><tr><SortTh label="Booking" k="id" sort={sort} onToggle={toggleSort} /><SortTh label="Application" k="application" sort={sort} onToggle={toggleSort} /><SortTh label="Version" k="version" sort={sort} onToggle={toggleSort} /><SortTh label="Product" k="product" sort={sort} onToggle={toggleSort} /><SortTh label="Activity" k="activity" sort={sort} onToggle={toggleSort} /><SortTh label="PCI" k="pci" sort={sort} onToggle={toggleSort} /><SortTh label="Resource / Engineer" k="resource" sort={sort} onToggle={toggleSort} /><SortTh label="Dates" k="dates" sort={sort} onToggle={toggleSort} /><SortTh label="POC" k="poc" sort={sort} onToggle={toggleSort} /><SortTh label="Requester" k="requester" sort={sort} onToggle={toggleSort} /><SortTh label="Submitted" k="submitted" sort={sort} onToggle={toggleSort} /><SortTh label="Status" k="status" sort={sort} onToggle={toggleSort} /><SortTh label="Report" k="report" sort={sort} onToggle={toggleSort} /></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {data.items.map((b) => (
-                <tr key={b.id} tabIndex={0} className={`cursor-pointer ${STATUS_ROW[b.status]}`} onClick={() => setSel(b.id)} onKeyDown={(e) => e.key === 'Enter' && setSel(b.id)}>
+                <tr key={b.id} tabIndex={0} className={`cursor-pointer ${b.deleted_at ? 'bg-slate-100 text-slate-500 line-through dark:bg-slate-500/10' : STATUS_ROW[b.status]}`} onClick={() => setSel(b.id)} onKeyDown={(e) => e.key === 'Enter' && setSel(b.id)}>
                   <td className="td min-w-[17rem] font-mono text-xs break-all" title={b.id}>{b.id}</td>
                   <td className="td"><div className="font-medium">{b.application_name}</div><div className="mt-1"><ScanPill value={b.suitable_to_scan} /></div></td>
                   <td className="td whitespace-nowrap">{b.application_version}</td>
@@ -76,7 +78,7 @@ export default function AdminBookings() {
                   <td className="td">{b.poc_name}<div className="text-xs text-slate-500">{b.poc_email}</div></td>
                   <td className="td text-xs">{b.requester_name}</td>
                   <td className="td text-xs whitespace-nowrap">{fmtDateTime(b.submitted_at)}</td>
-                  <td className="td"><StatusBadge status={b.status} /><div className="mt-1 flex flex-wrap gap-1">
+                  <td className="td">{b.deleted_at ? <span className="inline-flex rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700 no-underline">Deleted</span> : <StatusBadge status={b.status} />}<div className="mt-1 flex flex-wrap gap-1">
                     {b.is_force_allocated && <Pill className="bg-red-100 text-red-800">Forced</Pill>}
                     {b.needs_review && <Pill className="bg-amber-100 text-amber-800"><AlertTriangle className="h-3 w-3" />Review</Pill>}
                     {b.pending_change_request && <Pill className="bg-violet-100 text-violet-800">Change req.</Pill>}

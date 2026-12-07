@@ -21,3 +21,18 @@ def get_db() -> Iterator[Session]:
         yield db
     finally:
         db.close()
+
+
+# ---- Soft-deleted bookings are invisible to every query (requester, engineer, calendars, counts, Spark ...).
+# Admin screens that must see them set session.info["include_deleted"] = True (or the execution option).
+from sqlalchemy import event  # noqa: E402
+from sqlalchemy.orm import Session as _Session, with_loader_criteria  # noqa: E402
+
+
+@event.listens_for(_Session, "do_orm_execute")
+def _hide_deleted_bookings(state) -> None:
+    if (state.is_select and not state.is_column_load and not state.is_relationship_load
+            and not state.execution_options.get("include_deleted") and not state.session.info.get("include_deleted")):
+        from .models import Booking
+
+        state.statement = state.statement.options(with_loader_criteria(Booking, Booking.deleted_at.is_(None), include_aliases=True))

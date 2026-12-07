@@ -152,8 +152,11 @@ def list_bookings(
     report_type: str | None = Query(None, max_length=10), scan: str | None = Query(None, pattern="^(yes|no|none)$"),
     sort_by: str | None = Query(None, max_length=20), sort_dir: str = Query("asc", pattern="^(asc|desc)$"), limit: int = Query(200, le=1000), offset: int = 0,
     product_id: uuid.UUID | None = None, implementation_id: uuid.UUID | None = None, requires_resource: bool | None = None,
+    include_deleted: bool = False,
     db: Session = Depends(get_db),
 ):
+    if include_deleted:
+        db.info["include_deleted"] = True        # admin view of deleted bookings (greyed in the screen)
     stmt = select(Booking)
     if product_id:
         stmt = stmt.where(Booking.product_id == product_id)
@@ -212,6 +215,7 @@ def list_bookings(
 
 @router.get("/bookings/{booking_id}")
 def booking_detail(booking_id: uuid.UUID, db: Session = Depends(get_db)):
+    db.info["include_deleted"] = True            # an admin may open a deleted booking (to read it or restore it)
     b = db.get(Booking, booking_id)
     if b is None:
         raise not_found("Booking")
@@ -309,6 +313,22 @@ def approve(booking_id: uuid.UUID, body: ApproveIn | None = None, db: Session = 
 @router.post("/bookings/{booking_id}/reject")
 def reject(booking_id: uuid.UUID, body: RejectIn, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     b = booking_service.reject(db, admin, booking_id, body.reason)
+    commit(db)
+    return _out(db, b)
+
+
+@router.post("/bookings/{booking_id}/delete")
+def delete_booking(booking_id: uuid.UUID, body: CancelIn, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """Soft delete (admin only): hidden everywhere, reservation freed, nothing erased, nobody emailed."""
+    b = booking_service.delete_booking(db, admin, booking_id, body.reason)
+    commit(db)
+    db.info["include_deleted"] = True
+    return _out(db, b)
+
+
+@router.post("/bookings/{booking_id}/restore")
+def restore_booking(booking_id: uuid.UUID, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    b = booking_service.restore_booking(db, admin, booking_id)
     commit(db)
     return _out(db, b)
 
