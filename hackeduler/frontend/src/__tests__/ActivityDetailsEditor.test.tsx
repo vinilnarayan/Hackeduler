@@ -43,8 +43,8 @@ describe('Activity type: details to ask the POC for', () => {
     ed.innerHTML = '<table><thead><tr><th>Role</th><th>Count</th></tr></thead><tbody><tr><td>Admin</td><td>1</td></tr></tbody></table>'
     fireEvent.input(ed)
     const box = await screen.findByTestId('details-preview')
-    await waitFor(() => expect(box.querySelector('iframe')?.getAttribute('srcdoc')).toContain('<table'))
-    expect(box.querySelector('iframe')!.getAttribute('sandbox')).toBe('')
+    await waitFor(() => expect((box.querySelector('[data-testid="email-preview-frame"]') as HTMLElement | null)?.shadowRoot?.innerHTML).toContain('<table'))
+    expect(box.querySelector('iframe')).toBeNull()
     expect(api.post).toHaveBeenCalledWith('/api/admin/activity-types/details-preview', { details: expect.stringContaining('<table>') })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })) })
     expect(api.patch).toHaveBeenCalledWith('/api/admin/activity-types/a1', expect.objectContaining({ initiation_details: expect.stringContaining('<th>Role</th>') }))

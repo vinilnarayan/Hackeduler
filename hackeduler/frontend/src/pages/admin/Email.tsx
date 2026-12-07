@@ -1,3 +1,4 @@
+import EmailPreview from '../../components/EmailPreview'
 import { useEffect, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { get, post, put, qs, validationMessage } from '../../api/client'
@@ -101,7 +102,7 @@ function Templates() {
                 <>
                   <div className="mb-2 font-semibold">Subject: {preview.subject}</div>
                   <div className="flex justify-center overflow-x-auto rounded bg-slate-200 p-2">
-                    <iframe title="Email preview" sandbox="" srcDoc={preview.html} style={{ width: device === 'phone' ? 360 : '100%', maxWidth: '100%' }} className="h-[32rem] rounded border border-slate-300 bg-white" />
+                    <EmailPreview title="Email preview" html={preview.html} phone={device === 'phone'} className="h-[32rem] rounded border border-slate-300 bg-white" />
                   </div>
                   <details className="mt-2"><summary className="cursor-pointer text-slate-600">Plain-text version (for email clients that do not show HTML)</summary><pre className="mt-1 whitespace-pre-wrap font-sans">{preview.body}</pre></details>
                   <p className="mt-2 text-slate-500">Variables show as &lt;Name&gt; here and are replaced with real values when the email is sent.</p>
