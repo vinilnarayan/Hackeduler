@@ -9,10 +9,14 @@ from fastapi import Request
 from .config import get_settings
 from .errors import bad_request
 
-# Free-text JSON keys (comments, reasons, notes) in which < and > are not accepted.
-FREE_TEXT_KEYS = {"comments", "additional_comments", "report_comments", "reason", "rejection_reason",
-                  "cancellation_reason", "inactive_reason", "note", "notes", "resolution_note"}
-ANGLE_MESSAGE = "Comments cannot contain the < or > characters."
+# < and > are refused in every text field of a JSON request, except where they are legitimate: passwords, secrets,
+# tokens/keys, and the e-mail template editor (HTML templates).
+ANGLE_MESSAGE = "Fields cannot contain the < or > characters."
+
+
+def _exempt(key: str) -> bool:
+    k = str(key).lower()
+    return any(w in k for w in ("password", "secret", "token", "api_key")) or k.endswith("_template") or k.startswith("initiation_details") or k == "details"
 
 
 def _bare(host: str) -> str:
@@ -42,14 +46,14 @@ def host_allowed(host_header: str | None) -> bool:
 
 def _has_angle(value) -> bool:
     if isinstance(value, dict):
-        return any((k in FREE_TEXT_KEYS and isinstance(v, str) and ("<" in v or ">" in v)) or _has_angle(v) for k, v in value.items())
+        return any(_has_angle(v) for k, v in value.items() if not _exempt(k))
     if isinstance(value, list):
         return any(_has_angle(v) for v in value)
-    return False
+    return isinstance(value, str) and ("<" in value or ">" in value)
 
 
 async def reject_angle_brackets(request: Request) -> None:
-    """App-wide dependency: 422 when a comment/reason/note field of a JSON body contains < or >."""
+    """App-wide dependency: 422 when any text field of a JSON body contains < or >."""
     if request.method not in ("POST", "PUT", "PATCH") or "json" not in request.headers.get("content-type", ""):
         return
     raw = await request.body()

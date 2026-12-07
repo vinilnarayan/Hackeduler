@@ -68,7 +68,7 @@ function Templates() {
         {edit && <div className="grid gap-4 lg:grid-cols-2">
           <div className="min-w-0 space-y-3">
             {converted && <div className="rounded border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">This template was written in the older text style. It has been converted for the visual editor; nothing changes until you click Save.</div>}
-            <Field label="Subject" htmlFor="t-s"><input id="t-s" className="input font-mono text-xs" value={edit.subject_template} onChange={(e) => setEdit({ ...edit, subject_template: e.target.value })} /></Field>
+            <Field label="Subject" htmlFor="t-s"><input id="t-s" data-allow-angle className="input font-mono text-xs" value={edit.subject_template} onChange={(e) => setEdit({ ...edit, subject_template: e.target.value })} /></Field>
             <div><div className="label">Body</div>
               <RichEmailEditor value={edit.body_template} resetKey={edit.key} variables={vars.data ?? []} onChange={(html) => setEdit((p: any) => ({ ...p, body_template: html }))} /></div>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.is_active} onChange={(e) => setEdit({ ...edit, is_active: e.target.checked })} />Template enabled</label>
