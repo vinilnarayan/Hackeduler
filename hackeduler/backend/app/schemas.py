@@ -440,6 +440,9 @@ class BookingRequesterOut(BaseModel):
     activity_type_id: uuid.UUID
     activity_name: str
     duration_days: int | None
+    days_planned: int | None = None        # planned working days (primary engineer)
+    days_utilized: int | None = None       # actually worked, worked out automatically on completion (None until completed)
+    completed_on: date | None = None
     additional_days: int
     pci_dss_scope: bool
     requires_resource: bool = True
@@ -474,6 +477,7 @@ class BookingRequesterOut(BaseModel):
 
 
 class BookingAdminOut(BookingRequesterOut):
+    utilization: list[dict] = []
     deleted_at: datetime | None = None
     deleted_by_name: str | None = None
     deleted_reason: str | None = None
@@ -513,6 +517,13 @@ def report_entries(b) -> list[ReportEntryOut]:
             for i, r in enumerate(b.reports)]
 
 
+def _days(b) -> dict:
+    rows = list(getattr(b, "utilization", None) or [])
+    row = next((u for u in rows if u.resource_id == b.resource_id), rows[0] if rows else None)
+    return {"days_planned": row.planned_days if row else b.duration_days, "days_utilized": row.utilized_days if row else None,
+            "completed_on": row.worked_until if row else None}
+
+
 def booking_requester_out(b, pending_cr=None, viewer_id=None, viewer_email=None, show_engineers=False) -> BookingRequesterOut:
     """``viewer_id`` set => a product colleague may be viewing: flag ownership, show the requester's name only."""
     mine = viewer_id is None or b.requester_id == viewer_id
@@ -524,7 +535,7 @@ def booking_requester_out(b, pending_cr=None, viewer_id=None, viewer_email=None,
         activity_type_id=b.activity_type_id, activity_name=b.activity_name_snapshot, duration_days=b.duration_days,
         additional_days=b.additional_days, pci_dss_scope=b.pci_dss_scope, requires_resource=b.requires_resource,
         resource_id=b.resource_id, resource_display_name=b.resource.display_name if b.resource else None, resource_names=names,
-        reports=report_entries(b),
+        reports=report_entries(b), **_days(b),
         start_date=b.start_date, end_date=b.end_date,
         product_id=b.product_id, product_name=b.product.name if b.product else None,
         implementation_id=b.implementation_id, implementation_name=b.implementation.name if b.implementation else None,
@@ -546,6 +557,11 @@ def booking_admin_out(b, pending_cr=None, open_conflicts: int = 0) -> BookingAdm
         is_force_allocated=b.is_force_allocated, needs_review=b.needs_review, duration_overridden=b.duration_overridden,
         base_duration_snapshot=b.base_duration_snapshot, approved_by=b.approved_by, approved_at=b.approved_at,
         rejected_by=b.rejected_by, rejected_at=b.rejected_at, cancelled_by=b.cancelled_by, cancelled_at=b.cancelled_at,
+        utilization=[{"resource_id": str(u.resource_id), "planned_days": u.planned_days, "utilized_days": u.utilized_days,
+                      "worked_from": u.worked_from.isoformat(), "worked_until": u.worked_until.isoformat(),
+                      "resource": next((r.display_name for r in ([b.resource] if b.resource else []) + list(b.extra_resources) if r.id == u.resource_id), None),
+                      "engineer_name": next((r.engineer_name for r in ([b.resource] if b.resource else []) + list(b.extra_resources) if r.id == u.resource_id), None)}
+                     for u in (getattr(b, "utilization", None) or [])],
         deleted_at=b.deleted_at, deleted_reason=b.deleted_reason,
         pending_dismissed_at=b.pending_dismissed_at, pending_dismissed_reason=b.pending_dismissed_reason,
         pending_dismissed_by_name=(b.pending_dismissed_by_user.full_name if b.pending_dismissed_by_user else None),

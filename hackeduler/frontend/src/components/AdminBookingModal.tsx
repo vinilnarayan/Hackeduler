@@ -86,6 +86,18 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
       </div>
       {tab === 'overview' && (
         <div className="space-y-4">
+          {b.utilization && b.utilization.length > 0 && (
+            <section aria-label="Days planned and utilised" className="rounded-md border border-slate-200 p-3 text-sm">
+              <h3 className="mb-1 font-semibold">Days planned and utilised</h3>
+              <table className="w-full text-sm"><thead><tr className="text-left text-xs text-slate-500"><th className="pr-3">Engineer</th><th className="pr-3">Planned</th><th className="pr-3">Work period used</th><th>Utilised</th></tr></thead>
+                <tbody>{b.utilization.map((u) => (
+                  <tr key={u.resource_id} className="border-t border-slate-100">
+                    <td className="py-1 pr-3">{u.engineer_name ?? u.resource ?? '—'}</td><td className="pr-3">{u.planned_days} days</td>
+                    <td className="pr-3">{fmt(u.worked_from)} → {fmt(u.worked_until)} (completed {fmt(u.worked_until)})</td><td><b>{u.utilized_days} working day{u.utilized_days === 1 ? '' : 's'}</b></td>
+                  </tr>))}</tbody></table>
+              <p className="mt-1 text-xs text-slate-500">Worked out automatically when the booking was completed: working days from the start to the completion day, on each engineer's own calendar and leave.</p>
+            </section>
+          )}
           <KV items={[
             ['Booking ID', <span className="font-mono text-xs break-all">{b.id}</span>], ['Status', STATUS_LABELS[b.status]],
             ['Application', `${b.application_name} v${b.application_version}`], ['PCI DSS scope', b.pci_dss_scope ? 'Yes' : 'No'],

@@ -137,6 +137,7 @@ export interface Booking {
   activity_type_id: string
   activity_name: string
   duration_days: number | null
+  days_planned?: number | null; days_utilized?: number | null; completed_on?: string | null   // utilised = worked out automatically on completion
   additional_days: number
   pci_dss_scope: boolean
   requires_resource: boolean
@@ -182,6 +183,7 @@ export interface ReportEntry {
 }
 
 export interface AdminBooking extends Booking {
+  utilization?: { resource_id: string; resource: string | null; engineer_name: string | null; planned_days: number; utilized_days: number; worked_from: string; worked_until: string }[]
   pending_dismissed_at?: string | null; pending_dismissed_by_name?: string | null; pending_dismissed_reason?: string | null   // hidden from the pending-action lists
   deleted_at?: string | null; deleted_by_name?: string | null; deleted_reason?: string | null   // set when an admin deleted the booking
   suitable_to_scan?: boolean | null       // admin's decision; null / missing = not decided yet

@@ -40,7 +40,7 @@ from ..models import (
     User,
 )
 from ..emailutil import email_in_list, split_emails
-from . import audit, conflicts, initiation, notifications, settings_service
+from . import audit, conflicts, initiation, notifications, settings_service, utilization
 from .availability import (
     UNAVAILABLE_MESSAGE,
     horizon_end,
@@ -1044,6 +1044,7 @@ def mark_completed(db: Session, actor: User, booking_id: uuid.UUID, note: str | 
     prev = audit.booking_snapshot(b)
     _set_status(db, b, BookingStatus.COMPLETED, actor, note or "Marked completed")
     db.flush()
+    utilization.record(db, b)
     audit.record(db, "booking.completed", actor, entity_type="booking", entity_id=b.id, booking_id=b.id,
                  previous=prev, new=audit.booking_snapshot(b), reason=note)
     return b
@@ -1066,6 +1067,7 @@ def complete_from_spark(db: Session, booking_id: uuid.UUID, comments: str | None
         note += f": {comments}"
     _set_status(db, b, BookingStatus.COMPLETED, None, note)
     db.flush()
+    utilization.record(db, b)
     audit.record(db, "booking.completed", None, entity_type="booking", entity_id=b.id, booking_id=b.id,
                  previous=prev, new={**audit.booking_snapshot(b), "source": "spark"}, reason=note)
     return "completed", b

@@ -328,6 +328,7 @@ class Booking(Base):
     pending_dismissed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     pending_dismissed_reason: Mapped[str | None] = mapped_column(Text)
     pending_dismissed_by_user: Mapped["User | None"] = relationship(foreign_keys=[pending_dismissed_by], lazy="select")
+    utilization: Mapped[list["BookingUtilization"]] = relationship(lazy="selectin", viewonly=True)
     version: Mapped[int] = mapped_column(Integer, default=1)
     # Report sharing: set by the assigned engineer (or an admin)
     report_shared: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -386,6 +387,20 @@ class BookingResourceLock(Base):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class BookingUtilization(Base):
+    """Days an engineer actually worked on a booking, saved automatically when the booking is completed:
+    the working days (own calendar and leave) from the planned start to the completion day."""
+    __tablename__ = "booking_utilization"
+    booking_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("bookings.id", ondelete="CASCADE"), primary_key=True)
+    resource_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("security_resources.id"), primary_key=True)
+    planned_days: Mapped[int] = mapped_column(Integer)
+    utilized_days: Mapped[int] = mapped_column(Integer)
+    worked_from: Mapped[date] = mapped_column(Date)
+    worked_until: Mapped[date] = mapped_column(Date)
+    worked_dates: Mapped[Any] = mapped_column(JSONType, default=list)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class BookingChangeRequest(Base):

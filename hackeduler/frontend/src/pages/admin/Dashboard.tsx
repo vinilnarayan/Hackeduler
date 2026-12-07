@@ -80,11 +80,11 @@ export default function AdminDashboard() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="Monthly resource utilisation (%)" table={{ cols: ['Month', 'Booked days', 'Capacity days', 'Utilisation %'], rows: ch.monthly_utilization.map((m: any) => [m.month, m.used_days, m.capacity_days, m.utilization_pct]) }}>
+        <ChartCard title="Monthly resource utilisation (%)" table={{ cols: ['Month', 'Planned days', 'Utilised days', 'Capacity days', 'Utilisation %'], rows: ch.monthly_utilization.map((m: any) => [m.month, m.planned_days, m.used_days, m.capacity_days, m.utilization_pct]) }}>
           <ResponsiveContainer><BarChart data={ch.monthly_utilization} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--color-slate-100)" /><XAxis dataKey="month" tick={AXIS} tickLine={false} axisLine={{ stroke: 'var(--color-slate-300)' }} /><YAxis tick={AXIS} tickLine={false} axisLine={false} domain={[0, 100]} unit="%" />
-            <Tooltip {...tip} formatter={(v: any, _n, p: any) => [`${v}% (${p.payload.used_days}/${p.payload.capacity_days} days)`, 'Utilisation']} />
-            <Bar dataKey="utilization_pct" fill={SERIES} radius={[4, 4, 0, 0]} maxBarSize={28} />
+            <Tooltip {...tip} formatter={(v: any, _n, p: any) => [`${v}% (${p.payload.used_days}/${p.payload.capacity_days} days; ${p.payload.actual_days} completed (actual) + ${p.payload.used_days - p.payload.actual_days} planned)`, 'Utilisation']} />
+            <Bar dataKey="utilization_pct" fill={SERIES} radius={[4, 4, 0, 0]} maxBarSize={28}>{ch.monthly_utilization.map((m: any) => <Cell key={m.month} fill={SERIES} fillOpacity={m.month === new Date().toISOString().slice(0, 7) ? 0.5 : 1} />)}</Bar>
           </BarChart></ResponsiveContainer>
         </ChartCard>
         <ChartCard title="Monthly booking volume (submitted)" table={{ cols: ['Month', 'Requests'], rows: ch.monthly_volume.map((m: any) => [m.month, m.count]) }}>
