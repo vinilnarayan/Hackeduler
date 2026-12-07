@@ -77,7 +77,7 @@ export default function MyBookings() {
                   <td className={`td ${isReleased(b) ? 'text-slate-400' : ''}`}>{b.requires_resource ? (resourceLabel(b) ?? '—') : <span className="text-xs text-slate-500">Not required</span>}</td>
                   <td className={`td whitespace-nowrap ${isReleased(b) ? 'text-slate-400' : ''}`}>{b.start_date ? <>{fmt(b.start_date)} – {fmt(b.end_date)}</> : <span className="text-xs text-slate-500">Date flexible</span>}</td>
                   <td className="td"><StatusBadge status={b.status} />{b.pending_change_request && <div className="mt-1 text-xs text-amber-700">Change requested</div>}</td>
-                  <td className="td"><ReportLink shared={b.report_shared} type={b.report_type} url={b.report_url} />{(b.reports?.length ?? 0) > 1 && <div className="mt-0.5 text-[11px] text-slate-500">latest of {b.reports!.length} reports</div>}</td>
+                  <td className="td"><ReportLink shared={b.report_shared} type={b.report_type} url={b.report_url} />{(b.reports?.length ?? 0) > 1 && <div className="mt-0.5 text-[11px] text-slate-500">latest of {b.reports!.length} reports</div>}{b.report_comments && <div className="mt-1 max-w-48 truncate text-xs text-slate-500" title={b.report_comments}>{b.report_comments}</div>}</td>
                   <td className="td text-xs text-slate-500">{fmtDateTime(b.submitted_at)}</td>
                 </tr>
               ))}
