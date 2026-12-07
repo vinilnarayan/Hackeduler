@@ -329,3 +329,6 @@ Admin → Integrations → **Spark – mark bookings completed** (off by default
 
 ## Deleting and restoring bookings (admin only)
 Admin → Bookings → open a booking → **Delete booking** (reason + type `DELETE`). It is a soft delete: hidden from everyone, resource days freed, no email, kept in the database and the audit log. Tick **Show deleted bookings** to see them (greyed); open one and press **Restore booking** to bring it back (refused if its days were booked again meanwhile). Migration 0030 adds three empty columns; existing bookings are untouched. To erase rows physically (test data) use `scripts/delete-test-bookings.sql`.
+
+## Removing items from "Engineer pending actions"
+In the admin **Engineer pending actions** popup each row has a **Remove** button for bookings that need no action (tests, project work). The item then never shows again in that popup or in any engineer's pending list / login reminder. The booking is not deleted or changed. To bring it back: Admin → Bookings → open the booking → **Show in pending lists again**. Migration 0031 adds three empty columns; run `./deploy.sh`.

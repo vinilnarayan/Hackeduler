@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ClipboardCheck } from 'lucide-react'
-import { get } from '../api/client'
+import { ClipboardCheck, Trash2 } from 'lucide-react'
+import { get, post, validationMessage } from '../api/client'
 import type { BookingStatus } from '../api/types'
 import { fmt } from '../lib/dates'
 import { STATUS_ROW } from '../lib/status'
+import { useToast } from '../lib/toast'
+import { ConfirmDialog } from './ConfirmDialog'
 import { Modal, Spinner } from './ui'
 
 type Item = {
@@ -29,6 +31,8 @@ export function PendingActions() {
   const [filter, setFilter] = useState<Filter>('all')
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [del, setDel] = useState<Item | null>(null)
+  const toast = useToast()
 
   const load = () => {
     setLoading(true)
@@ -75,6 +79,7 @@ export function PendingActions() {
                         <span className="block text-xs text-slate-600">{fmt(i.start_date)} – {fmt(i.end_date)} · {days(i.days_since_end, i.kind)} · <span className="font-mono">{i.booking_id.slice(0, 8)}</span></span>
                       </span>
                       <Link className="text-xs text-accent-700 underline" to={`/admin/bookings?booking=${i.booking_id}`} onClick={() => setOpen(false)}>Open booking</Link>
+                      <button type="button" className="btn-secondary px-2 py-0.5 text-xs text-red-700" aria-label={`Remove ${i.application_name} from the pending list`} onClick={() => setDel(i)}><Trash2 className="h-3.5 w-3.5" />Remove</button>
                     </li>
                   ))}
                 </ul>
@@ -83,6 +88,13 @@ export function PendingActions() {
           </div>
         )}
       </Modal>
+      <ConfirmDialog open={!!del} title="Remove from the pending list?" tone="danger" confirmLabel="Remove" requireReason={false} reasonLabel="Note (optional)" onClose={() => setDel(null)}
+        message={<><b>{del?.application_name}</b> needs no action (for example a test or project booking). It will no longer show here or in any engineer's pending list and login reminder. <b>The booking itself is not deleted or changed</b>; you can show it again from the booking's details.</>}
+        onConfirm={async (note) => {
+          if (!del) return
+          try { await post(`/api/admin/bookings/${del.booking_id}/dismiss-pending`, { note: note || null }); toast('success', 'Removed from the pending lists'); setDel(null); load() }
+          catch (e) { toast('error', validationMessage(e)) }
+        }} />
     </>
   )
 }

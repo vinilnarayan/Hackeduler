@@ -400,6 +400,10 @@ class RejectIn(Strict):
         return v
 
 
+class DismissIn(Strict):
+    note: str | None = Field(default=None, max_length=2000)
+
+
 class CancelIn(Strict):
     reason: str = Field(min_length=1, max_length=2000)
 
@@ -473,6 +477,9 @@ class BookingAdminOut(BookingRequesterOut):
     deleted_at: datetime | None = None
     deleted_by_name: str | None = None
     deleted_reason: str | None = None
+    pending_dismissed_at: datetime | None = None
+    pending_dismissed_by_name: str | None = None
+    pending_dismissed_reason: str | None = None
     suitable_to_scan: bool | None = None   # None = not decided
     resource_code: str | None
     engineer_name: str | None
@@ -540,6 +547,8 @@ def booking_admin_out(b, pending_cr=None, open_conflicts: int = 0) -> BookingAdm
         base_duration_snapshot=b.base_duration_snapshot, approved_by=b.approved_by, approved_at=b.approved_at,
         rejected_by=b.rejected_by, rejected_at=b.rejected_at, cancelled_by=b.cancelled_by, cancelled_at=b.cancelled_at,
         deleted_at=b.deleted_at, deleted_reason=b.deleted_reason,
+        pending_dismissed_at=b.pending_dismissed_at, pending_dismissed_reason=b.pending_dismissed_reason,
+        pending_dismissed_by_name=(b.pending_dismissed_by_user.full_name if b.pending_dismissed_by_user else None),
         deleted_by_name=(b.deleted_by_user.full_name if b.deleted_by_user else None),
         version=b.version, open_conflicts=open_conflicts, initiation_email_sent_at=b.initiation_email_sent_at,
         extra_resources=[{"id": str(r.id), "code": r.code, "display_name": r.display_name, "engineer_name": r.engineer_name}

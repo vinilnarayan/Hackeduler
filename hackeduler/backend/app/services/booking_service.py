@@ -436,7 +436,7 @@ def pending_completion(db: Session, resource_id: uuid.UUID) -> list[Booking]:
     automatically, the engineer closes them (login reminder)."""
     today = settings_service.org_today(db)
     q = (select(Booking).where(Booking.status == BookingStatus.APPROVED, Booking.end_date < today,
-                               Booking.uses_resource(resource_id)).order_by(Booking.end_date, Booking.created_at))
+                               Booking.pending_dismissed_at.is_(None), Booking.uses_resource(resource_id)).order_by(Booking.end_date, Booking.created_at))
     return list(db.scalars(q).unique().all())
 
 
@@ -1007,6 +1007,24 @@ def restore_booking(db: Session, admin: User, booking_id: uuid.UUID) -> Booking:
     db.flush()
     audit.record(db, "booking.restored", admin, entity_type="booking", entity_id=b.id, booking_id=b.id,
                  previous=prev, new={"deleted": False})
+    return b
+
+
+def set_pending_dismissed(db: Session, admin: User, booking_id: uuid.UUID, dismissed: bool, note: str | None = None) -> Booking:
+    """Admin only. "No action needed": hide the booking from the pending-action lists (admin popup, engineer login
+    reminder, engineer dashboard) or show it there again. The booking, its status and emails are not touched."""
+    b = lock_booking(db, booking_id)
+    note = _clean_text(note, "Note", required=False, max_len=2000) if dismissed else None
+    if dismissed == (b.pending_dismissed_at is not None):
+        return b                                           # already in that state: nothing to do
+    prev = {"pending_dismissed": b.pending_dismissed_at is not None, "reason": b.pending_dismissed_reason}
+    if dismissed:
+        b.pending_dismissed_at, b.pending_dismissed_by, b.pending_dismissed_reason = now_utc(), admin.id, note
+    else:
+        b.pending_dismissed_at = b.pending_dismissed_by = b.pending_dismissed_reason = None
+    db.flush()
+    audit.record(db, "booking.pending_dismissed" if dismissed else "booking.pending_restored", admin, entity_type="booking",
+                 entity_id=b.id, booking_id=b.id, previous=prev, new={"pending_dismissed": dismissed, "reason": note}, reason=note)
     return b
 
 

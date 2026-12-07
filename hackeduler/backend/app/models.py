@@ -323,6 +323,11 @@ class Booking(Base):
     deleted_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     deleted_reason: Mapped[str | None] = mapped_column(Text)
     deleted_by_user: Mapped["User | None"] = relationship(foreign_keys=[deleted_by], lazy="select")
+    # "No action needed": hidden from the engineers' and the admin's pending-action lists (the booking itself is unchanged).
+    pending_dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    pending_dismissed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
+    pending_dismissed_reason: Mapped[str | None] = mapped_column(Text)
+    pending_dismissed_by_user: Mapped["User | None"] = relationship(foreign_keys=[pending_dismissed_by], lazy="select")
     version: Mapped[int] = mapped_column(Integer, default=1)
     # Report sharing: set by the assigned engineer (or an admin)
     report_shared: Mapped[bool] = mapped_column(Boolean, default=False)

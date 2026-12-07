@@ -64,7 +64,7 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(require_resour
     in_progress = [b for b in rows if b.status == BookingStatus.APPROVED and b.start_date and b.start_date <= today
                    and (b.end_date is None or b.end_date >= today)]
     # report still to be shared: work finished (completed, or its end date has been reached)
-    awaiting = [b for b in rows if not b.report_shared
+    awaiting = [b for b in rows if not b.report_shared and b.pending_dismissed_at is None
                 and (b.status == BookingStatus.COMPLETED or (b.end_date is not None and b.end_date <= today))]
     leaves = db.scalars(select(ResourceLeave).where(ResourceLeave.resource_id == user.resource_id,
                                                     ResourceLeave.status == "active",

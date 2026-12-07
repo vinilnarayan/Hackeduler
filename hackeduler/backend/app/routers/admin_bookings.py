@@ -31,6 +31,7 @@ from ..models import (
     User,
 )
 from ..schemas import (
+    DismissIn,
     AdminAvailabilityQuery,
     AdminRangeQuery,
     AdminBookingCreate,
@@ -323,6 +324,21 @@ def delete_booking(booking_id: uuid.UUID, body: CancelIn, db: Session = Depends(
     b = booking_service.delete_booking(db, admin, booking_id, body.reason)
     commit(db)
     db.info["include_deleted"] = True
+    return _out(db, b)
+
+
+@router.post("/bookings/{booking_id}/dismiss-pending")
+def dismiss_pending(booking_id: uuid.UUID, body: DismissIn, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """"No action needed": hide the booking from every pending-action list. The booking itself is unchanged."""
+    b = booking_service.set_pending_dismissed(db, admin, booking_id, True, body.note)
+    commit(db)
+    return _out(db, b)
+
+
+@router.post("/bookings/{booking_id}/undismiss-pending")
+def undismiss_pending(booking_id: uuid.UUID, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    b = booking_service.set_pending_dismissed(db, admin, booking_id, False)
+    commit(db)
     return _out(db, b)
 
 

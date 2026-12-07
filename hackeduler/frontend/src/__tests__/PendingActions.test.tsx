@@ -2,8 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
 
-const api = vi.hoisted(() => ({ get: vi.fn() }))
-vi.mock('../api/client', () => ({ ...api }))
+const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
+vi.mock('../api/client', () => ({ ...api, validationMessage: (e: any) => String(e?.message ?? e) }))
+vi.mock('../lib/toast', () => ({ useToast: () => vi.fn() }))
 
 import { PendingActions } from '../components/PendingActions'
 import { STATUS_ROW } from '../lib/status'
@@ -39,6 +40,22 @@ describe('Admin pending actions', () => {
     api.get.mockResolvedValue({ as_of: '2026-12-07', counts: { total: 0, complete: 0, report: 0, engineers_with_items: 0, engineers_without_items: 5 }, engineers: [] })
     render(<MemoryRouter><PendingActions /></MemoryRouter>)
     expect(await screen.findByRole('button', { name: 'Engineer pending actions' })).toBeTruthy()
+  })
+})
+
+describe('Admin pending actions: remove from the list', () => {
+  it('removes an item (not the booking) after confirming, then reloads', async () => {
+    api.get.mockReset(); api.post.mockReset()
+    api.get.mockResolvedValueOnce(data).mockResolvedValueOnce(data).mockResolvedValue({ ...data, counts: { ...data.counts, total: 1, complete: 0 }, engineers: [data.engineers[1]] })
+    api.post.mockResolvedValue({})
+    render(<MemoryRouter><PendingActions /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: /Engineer pending actions, 2 pending/ }))
+    await screen.findAllByRole('button', { name: /Remove Portal from the pending list/ })
+    fireEvent.click(screen.getAllByRole('button', { name: /Remove Portal from the pending list/ })[0])
+    expect(await screen.findByText(/The booking itself is not deleted or changed/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/admin/bookings/aaaa1111-0000-0000/dismiss-pending', { note: null }))
+    await waitFor(() => expect(screen.queryByText('Asha')).toBeNull())
   })
 })
 
