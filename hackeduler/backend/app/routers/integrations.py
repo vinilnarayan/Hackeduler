@@ -24,7 +24,7 @@ from ..db import get_db
 from ..deps import require_admin
 from ..errors import ServiceError, bad_request
 from ..models import AuditLog, SparkIntegration, User
-from ..services import audit, reports, settings_service
+from ..services import audit, booking_service, reports, settings_service
 from ..services.availability import now_utc
 from .common import commit
 
@@ -97,9 +97,45 @@ def receive_report(body: SparkReportIn, x_api_key: str | None = Header(default=N
     return {"status": result, "booking_id": str(b.id), "report": reports.REPORT_LABELS[b.report_type]}
 
 
+class SparkStatusIn(BaseModel):
+    booking_id: uuid.UUID
+    status: str = Field(max_length=40)
+    comments: str | None = Field(default=None, max_length=2000)
+
+
+@public.post("/bookings/status")
+def receive_status(body: SparkStatusIn, x_api_key: str | None = Header(default=None), db: Session = Depends(get_db)) -> dict:
+    """Spark: a job is "Ready for Review" -> the booking becomes Completed. Same API key and address list as the report feed."""
+    cfg = _cfg(db)
+    info = {"call": "status", "booking_id": str(body.booking_id), "report_name": body.status[:40]}
+
+    def refuse(status: int, code: str, message: str) -> ServiceError:
+        _log("rejected", status, code=code, **info)
+        return ServiceError(status, code, message)
+
+    if not cfg.complete_enabled:
+        raise refuse(403, "integration_disabled", "Marking bookings completed from Spark is switched off.")
+    if not cfg.key_hash or not x_api_key or not hmac.compare_digest(_hash(x_api_key), cfg.key_hash):
+        raise refuse(401, "invalid_api_key", "Missing or invalid API key.")
+    if not _ip_allowed(client_ip_var.get() or "", list(cfg.allowed_ips or [])):
+        raise refuse(403, "ip_not_allowed", "This address is not allowed to call this API.")
+    if body.status.strip().lower() != "completed":
+        raise refuse(422, "invalid_status", 'status must be "Completed".')
+    try:
+        result, b = booking_service.complete_from_spark(db, body.booking_id, body.comments)
+        cfg.key_last_used_at = now_utc()
+        commit(db)
+    except ServiceError as e:
+        db.rollback()
+        raise refuse(e.status_code, e.code, e.message) from None
+    _log(result, 200, **info)
+    return {"status": result, "booking_id": str(b.id)}
+
+
 # -------------------------------------------------------------------------------------------------- admin
 class SparkConfigIn(BaseModel):
     enabled: bool | None = None
+    complete_enabled: bool | None = None
     base_url: str | None = Field(default=None, max_length=300)   # '' clears it
     allowed_ips: list[str] | None = Field(default=None, max_length=50)
     allowed_hosts: list[str] | None = Field(default=None, max_length=20)
@@ -110,10 +146,10 @@ def _config_out(db: Session) -> dict:
     base = (cfg.base_url or settings_service.get_setting(db, "public_base_url") or get_settings().app_base_url).rstrip("/")
     rows = db.scalars(select(AuditLog).where(AuditLog.action == "spark.call").order_by(AuditLog.created_at.desc()).limit(15)).all()
     return {
-        "enabled": cfg.enabled, "has_key": bool(cfg.key_hash), "key_prefix": cfg.key_prefix,
+        "enabled": cfg.enabled, "complete_enabled": bool(cfg.complete_enabled), "has_key": bool(cfg.key_hash), "key_prefix": cfg.key_prefix,
         "key_created_at": cfg.key_created_at, "key_last_used_at": cfg.key_last_used_at,
         "allowed_ips": list(cfg.allowed_ips or []), "allowed_hosts": list(cfg.allowed_hosts or []),
-        "endpoint": f"{base}/api/integrations/spark/reports", "base_url": cfg.base_url,
+        "endpoint": f"{base}/api/integrations/spark/reports", "status_endpoint": f"{base}/api/integrations/spark/bookings/status", "base_url": cfg.base_url,
         "recent_calls": [{"at": r.created_at, **(r.new_value or {})} for r in rows],
     }
 
@@ -128,7 +164,7 @@ def get_config(db: Session = Depends(get_db)) -> dict:
 @admin.put("")
 def update_config(body: SparkConfigIn, admin_user: User = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
     cfg = _cfg(db)
-    prev = {"enabled": cfg.enabled, "base_url": cfg.base_url, "allowed_ips": list(cfg.allowed_ips or []), "allowed_hosts": list(cfg.allowed_hosts or [])}
+    prev = {"enabled": cfg.enabled, "complete_enabled": bool(cfg.complete_enabled), "base_url": cfg.base_url, "allowed_ips": list(cfg.allowed_ips or []), "allowed_hosts": list(cfg.allowed_hosts or [])}
     if body.base_url is not None:
         u = body.base_url.strip().rstrip("/")
         if u and (not u.startswith(("http://", "https://")) or " " in u or "\n" in u):
@@ -151,8 +187,12 @@ def update_config(body: SparkConfigIn, admin_user: User = Depends(require_admin)
         if body.enabled and not cfg.key_hash:
             raise bad_request("Generate an API key before switching the feed on.", "no_api_key")
         cfg.enabled = body.enabled
+    if body.complete_enabled is not None:
+        if body.complete_enabled and not cfg.key_hash:
+            raise bad_request("Generate an API key before switching this on.", "no_api_key")
+        cfg.complete_enabled = body.complete_enabled
     audit.record(db, "integration.spark_updated", admin_user, entity_type="integration", entity_id="spark", previous=prev,
-                 new={"enabled": cfg.enabled, "base_url": cfg.base_url, "allowed_ips": list(cfg.allowed_ips or []), "allowed_hosts": list(cfg.allowed_hosts or [])})
+                 new={"enabled": cfg.enabled, "complete_enabled": bool(cfg.complete_enabled), "base_url": cfg.base_url, "allowed_ips": list(cfg.allowed_ips or []), "allowed_hosts": list(cfg.allowed_hosts or [])})
     commit(db)
     return _config_out(db)
 

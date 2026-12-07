@@ -232,7 +232,7 @@ def booking_detail(booking_id: uuid.UUID, db: Session = Depends(get_db)):
         "booking": _out(db, b),
         "status_history": [{"from_status": h.from_status, "to_status": h.to_status, "reason": h.reason,
                             "changed_at": h.changed_at.isoformat(),
-                            "changed_by": users[h.changed_by].email if h.changed_by in users else "system"} for h in history],
+                            "changed_by": users[h.changed_by].email if h.changed_by in users else ("Spark" if "by Spark" in (h.reason or "") else "system")} for h in history],
         "locks": [{"work_date": lk.work_date.isoformat(), "lock_status": lk.lock_status, "is_forced": lk.is_forced,
                    "resource_id": str(lk.resource_id), "expires_at": lk.expires_at.isoformat() if lk.expires_at else None}
                   for lk in locks],

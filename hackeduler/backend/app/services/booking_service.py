@@ -978,6 +978,28 @@ def mark_completed(db: Session, actor: User, booking_id: uuid.UUID, note: str | 
     return b
 
 
+def complete_from_spark(db: Session, booking_id: uuid.UUID, comments: str | None = None) -> tuple[str, Booking]:
+    """Spark: the resource moved the job to "Ready for Review". Approved -> completed (no end-date rule, no email).
+    Returns ("completed" | "already_completed", booking). Any other status is refused."""
+    b = db.get(Booking, booking_id, with_for_update={"of": Booking})
+    if b is None:
+        raise not_found("Booking")
+    if b.status == BookingStatus.COMPLETED:
+        return "already_completed", b
+    if b.status != BookingStatus.APPROVED:
+        raise conflict("Only approved bookings can be marked completed.", "invalid_state")
+    prev = audit.booking_snapshot(b)
+    note = "Marked completed by Spark (Ready for Review)"
+    comments = (comments or "").strip()[:500]
+    if comments:
+        note += f": {comments}"
+    _set_status(db, b, BookingStatus.COMPLETED, None, note)
+    db.flush()
+    audit.record(db, "booking.completed", None, entity_type="booking", entity_id=b.id, booking_id=b.id,
+                 previous=prev, new={**audit.booking_snapshot(b), "source": "spark"}, reason=note)
+    return "completed", b
+
+
 # --------------------------------------------------------------------------------------
 # admin modification / reassignment / reschedule
 # --------------------------------------------------------------------------------------
