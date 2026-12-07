@@ -287,3 +287,8 @@ The end date does not matter, no email is sent, the status history reads "Marked
 - `POST /api/admin/bookings/{id}/delete` body `{"reason": "..."}` (required): soft delete. The booking disappears from every screen, report, calendar, count and API (requester, engineer, Spark), its reservation days are freed, open conflicts and pending change requests on it are closed, **nobody is emailed**. Nothing is erased: the row, status history and audit entry (`booking.deleted`) stay.
 - `POST /api/admin/bookings/{id}/restore`: brings it back with the status it had and re-reserves its days; `409 resource_unavailable` if someone else has booked them meanwhile. Audit: `booking.restored`.
 - `GET /api/admin/bookings?include_deleted=true` lists deleted bookings too (`deleted_at`, `deleted_by_name`, `deleted_reason`); `GET /api/admin/bookings/{id}` opens a deleted booking for an admin. Everyone else gets 404; non-admins get 403 on the two POSTs.
+
+### Remove a booking from the pending-action lists (admin only)
+- `POST /api/admin/bookings/{id}/dismiss-pending` body `{"note": "..."}` (note optional): "no action needed" (test / project work). The booking is hidden from the admin *Engineer pending actions* popup, each engineer's login reminder (`/api/resource/pending-completion`) and their dashboard "reports pending". **The booking itself is not deleted or changed** (status, calendars, reports, emails). Audit: `booking.pending_dismissed`. Repeating it is harmless.
+- `POST /api/admin/bookings/{id}/undismiss-pending`: shows it in those lists again (`booking.pending_restored`).
+- Booking objects carry `pending_dismissed_at`, `pending_dismissed_by_name`, `pending_dismissed_reason`.

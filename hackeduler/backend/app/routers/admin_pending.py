@@ -20,6 +20,7 @@ def pending_actions(db: Session = Depends(get_db)) -> dict:
     today = settings_service.org_today(db)
     rows = db.scalars(
         select(Booking).where(
+            Booking.pending_dismissed_at.is_(None),
             ((Booking.status == BookingStatus.APPROVED) & (Booking.end_date < today))
             | ((Booking.status == BookingStatus.COMPLETED) & (Booking.report_shared.is_not(True)))
         ).order_by(Booking.end_date, Booking.created_at)

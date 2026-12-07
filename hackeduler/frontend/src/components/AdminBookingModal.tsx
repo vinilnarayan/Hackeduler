@@ -79,6 +79,8 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
         {!deleted && <button className="btn-secondary text-red-700" onClick={() => setDlg('delete')}><Trash2 className="h-4 w-4" />Delete booking</button>}
       </>}>
       {deleted && <div role="status" className="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900"><b>Deleted</b> on {fmtDateTime(b.deleted_at!)} by {b.deleted_by_name ?? 'an administrator'}{b.deleted_reason ? <> — “{b.deleted_reason}”</> : null}. It is hidden from everyone else and its resource days are free. Restore it to bring it back.</div>}
+      {b.pending_dismissed_at && <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-700"><span>Hidden from the pending-action lists (no action needed) by {b.pending_dismissed_by_name ?? 'an administrator'} on {fmtDateTime(b.pending_dismissed_at)}{b.pending_dismissed_reason ? <> — “{b.pending_dismissed_reason}”</> : null}.</span>
+        <button className="btn-secondary" onClick={async () => { try { await post(`/api/admin/bookings/${b.id}/undismiss-pending`, {}); toast('success', 'It will show in the pending lists again'); changed() } catch (e) { toast('error', validationMessage(e)) } }}>Show in pending lists again</button></div>}
       <div className="mb-3 flex flex-wrap gap-1 border-b border-slate-200" role="tablist">
         {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${tab === k ? 'border-accent font-medium text-blue-800' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>{l}</button>)}
       </div>
