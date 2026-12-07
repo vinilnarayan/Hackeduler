@@ -7,6 +7,7 @@ import { AdminBookingModal } from '../../components/AdminBookingModal'
 import { SortTh, type SortState } from '../../components/SortTh'
 import { Empty, ErrorState, PageHeader, Pill, ScanPill, Spinner, StatusBadge, ReportLink } from '../../components/ui'
 import { fmt, fmtDateTime } from '../../lib/dates'
+import { DaysCell } from '../../components/DaysCell'
 import { STATUS_LABELS, STATUS_ROW } from '../../lib/status'
 import { useAsync } from '../../lib/useAsync'
 
@@ -63,7 +64,7 @@ export default function AdminBookings() {
       <div className="card overflow-x-auto">
         {error ? <ErrorState message={error} onRetry={reload} /> : loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="No bookings match the filters" /> : (
           <table className="min-w-full divide-y divide-slate-200">
-            <thead className="bg-slate-50"><tr><SortTh label="Booking" k="id" sort={sort} onToggle={toggleSort} /><SortTh label="Application" k="application" sort={sort} onToggle={toggleSort} /><SortTh label="Version" k="version" sort={sort} onToggle={toggleSort} /><SortTh label="Product" k="product" sort={sort} onToggle={toggleSort} /><SortTh label="Activity" k="activity" sort={sort} onToggle={toggleSort} /><SortTh label="PCI" k="pci" sort={sort} onToggle={toggleSort} /><SortTh label="Resource / Engineer" k="resource" sort={sort} onToggle={toggleSort} /><SortTh label="Dates" k="dates" sort={sort} onToggle={toggleSort} /><SortTh label="POC" k="poc" sort={sort} onToggle={toggleSort} /><SortTh label="Requester" k="requester" sort={sort} onToggle={toggleSort} /><SortTh label="Submitted" k="submitted" sort={sort} onToggle={toggleSort} /><SortTh label="Status" k="status" sort={sort} onToggle={toggleSort} /><SortTh label="Report" k="report" sort={sort} onToggle={toggleSort} /></tr></thead>
+            <thead className="bg-slate-50"><tr><SortTh label="Booking" k="id" sort={sort} onToggle={toggleSort} /><SortTh label="Application" k="application" sort={sort} onToggle={toggleSort} /><SortTh label="Version" k="version" sort={sort} onToggle={toggleSort} /><SortTh label="Product" k="product" sort={sort} onToggle={toggleSort} /><SortTh label="Activity" k="activity" sort={sort} onToggle={toggleSort} /><SortTh label="PCI" k="pci" sort={sort} onToggle={toggleSort} /><SortTh label="Resource / Engineer" k="resource" sort={sort} onToggle={toggleSort} /><SortTh label="Dates" k="dates" sort={sort} onToggle={toggleSort} /><th className="th">DAYS</th><SortTh label="POC" k="poc" sort={sort} onToggle={toggleSort} /><SortTh label="Requester" k="requester" sort={sort} onToggle={toggleSort} /><SortTh label="Submitted" k="submitted" sort={sort} onToggle={toggleSort} /><SortTh label="Status" k="status" sort={sort} onToggle={toggleSort} /><SortTh label="Report" k="report" sort={sort} onToggle={toggleSort} /></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {data.items.map((b) => (
                 <tr key={b.id} tabIndex={0} className={`cursor-pointer ${b.deleted_at ? 'bg-slate-100 text-slate-500 line-through dark:bg-slate-500/10' : STATUS_ROW[b.status]}`} onClick={() => setSel(b.id)} onKeyDown={(e) => e.key === 'Enter' && setSel(b.id)}>
@@ -74,7 +75,7 @@ export default function AdminBookings() {
                   <td className="td">{b.activity_name}<div className="text-xs text-slate-500">{b.duration_days ? `${b.duration_days}d` : 'no duration'}</div></td>
                   <td className="td">{b.pci_dss_scope ? 'Yes' : 'No'}</td>
                   <td className="td">{b.requires_resource ? <>{b.resource_display_name}{b.extra_resources?.length > 0 && <span className="ml-1 rounded bg-blue-100 px-1 text-xs text-blue-800" title={b.extra_resources.map((r) => r.display_name).join(', ')}>+{b.extra_resources.length}</span>}<div className="text-xs text-slate-500">{b.engineer_name}</div></> : <span className="text-xs text-slate-500">Not required</span>}</td>
-                  <td className="td whitespace-nowrap">{b.start_date ? <>{fmt(b.start_date)}<div className="text-xs text-slate-500">→ {fmt(b.end_date)}</div></> : <span className="text-xs text-slate-500">Date flexible</span>}</td>
+                  <td className="td whitespace-nowrap">{b.start_date ? <>{fmt(b.start_date)}<div className="text-xs text-slate-500">→ {fmt(b.end_date)}</div></> : <span className="text-xs text-slate-500">Date flexible</span>}</td><td className="td"><DaysCell b={b} /></td>
                   <td className="td">{b.poc_name}<div className="text-xs text-slate-500">{b.poc_email}</div></td>
                   <td className="td text-xs">{b.requester_name}</td>
                   <td className="td text-xs whitespace-nowrap">{fmtDateTime(b.submitted_at)}</td>

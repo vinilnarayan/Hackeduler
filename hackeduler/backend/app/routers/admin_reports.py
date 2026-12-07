@@ -20,6 +20,7 @@ from ..models import (
     BookingConflict,
     BookingResourceLock,
     BookingStatus,
+    BookingUtilization,
     Holiday,
     Implementation,
     LockStatus,
@@ -84,21 +85,46 @@ def dashboard(start: date | None = None, end: date | None = None, product_id: uu
 
     # ---- utilisation (approved/completed confirmed locks vs capacity)
     used_rows = db.execute(
-        select(BookingResourceLock.resource_id, BookingResourceLock.work_date)
+        select(BookingResourceLock.resource_id, BookingResourceLock.work_date, BookingResourceLock.booking_id)
         .join(Booking, Booking.id == BookingResourceLock.booking_id)
         .where(BookingResourceLock.work_date.between(start, end), BookingResourceLock.lock_status == LockStatus.CONFIRMED,
                Booking.status.in_([BookingStatus.APPROVED, BookingStatus.COMPLETED]),
                *extra_filters)
     ).all()
+    # A completed booking counts the days actually worked (saved automatically at completion); every other approved
+    # booking counts its planned days. Planned days of everything are kept for comparison.
+    actual = {}
+    for rid, bid, wd in db.execute(
+            select(BookingUtilization.resource_id, BookingUtilization.booking_id, BookingUtilization.worked_dates)
+            .join(Booking, Booking.id == BookingUtilization.booking_id)
+            .where(Booking.status == BookingStatus.COMPLETED, *extra_filters)).all():
+        actual[(rid, bid)] = [date.fromisoformat(x) for x in (wd or [])]
+    actual_bookings = {bid for (_r, bid) in actual}
     used_by_month: Counter = Counter()
     used_by_resource: Counter = Counter()
+    planned_by_month: Counter = Counter()
+    actual_by_month: Counter = Counter()
     used_pairs = set()
-    for rid, d in used_rows:
+    planned_pairs = set()
+    for rid, d, bid in used_rows:
+        if (rid, d) not in planned_pairs:
+            planned_pairs.add((rid, d))
+            planned_by_month[_month_start(d)] += 1
+        if bid in actual_bookings:
+            continue  # counted from the days actually worked, below
         if (rid, d) in used_pairs:
             continue  # forced overlaps count once
         used_pairs.add((rid, d))
         used_by_month[_month_start(d)] += 1
         used_by_resource[rid] += 1
+    for (rid, _bid), days in actual.items():
+        for d in days:
+            if not (start <= d <= end) or (rid, d) in used_pairs:
+                continue
+            used_pairs.add((rid, d))
+            used_by_month[_month_start(d)] += 1
+            actual_by_month[_month_start(d)] += 1
+            used_by_resource[rid] += 1
     cap_by_month: Counter = Counter()
     cap_by_resource: Counter = Counter()
     for r in active:
@@ -185,6 +211,7 @@ def dashboard(start: date | None = None, end: date | None = None, product_id: uu
         "charts": {
             "monthly_utilization": [
                 {"month": mm.strftime("%Y-%m"), "used_days": used_by_month[mm], "capacity_days": cap_by_month[mm],
+                 "planned_days": planned_by_month[mm], "actual_days": actual_by_month[mm],
                  "utilization_pct": round(100 * used_by_month[mm] / cap_by_month[mm], 1) if cap_by_month[mm] else 0.0}
                 for mm in months],
             "activity_distribution": [{"activity": k, "count": v} for k, v in activity_counts.most_common()],

@@ -341,3 +341,6 @@ Admin → Bookings → open a booking → **Delete booking** (reason + type `DEL
 
 ## Removing items from "Engineer pending actions"
 In the admin **Engineer pending actions** popup each row has a **Remove** button for bookings that need no action (tests, project work). The item then never shows again in that popup or in any engineer's pending list / login reminder. The booking is not deleted or changed. To bring it back: Admin → Bookings → open the booking → **Show in pending lists again**. Migration 0031 adds three empty columns; run `./deploy.sh`.
+
+## Days planned vs utilised
+Completing a booking records, automatically, the working days from its start to the completion day for each engineer (own calendar and leave). A **Days** column shows "Planned n · Utilised m" in Admin Bookings, My Bookings and My Assignments; the admin booking details show the work period per engineer; the dashboard's **Monthly resource utilisation (%)** counts utilised days for completed bookings (planned days for the rest). Completing a booking late therefore counts the late days: Spark's *Ready for Review* call is the exact signal. Bookings completed before V1.0.0(9) are not recalculated. Migration 0032 adds the `booking_utilization` table; run `./deploy.sh`.
