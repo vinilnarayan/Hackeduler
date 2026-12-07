@@ -1313,7 +1313,7 @@ def request_change(db: Session, actor: User, booking_id: uuid.UUID, request_type
                  booking_id=b.id, new={"request_type": request_type, "proposed_start_date": proposed_start,
                                        "proposed_resource_id": proposed_resource_id}, reason=reason)
     summary = "Cancellation" if request_type == "cancel" else f"Reschedule to start {proposed_start}"
-    notifications.notify_change_request(db, b, summary, reason)
+    notifications.notify_change_request(db, b, summary, reason, actor)
     return {"mode": "requested", "change_request_id": str(cr.id), "booking_id": str(b.id), "preview": preview_result}
 
 

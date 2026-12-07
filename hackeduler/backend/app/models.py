@@ -394,6 +394,7 @@ class BookingChangeRequest(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     booking: Mapped[Booking] = relationship(lazy="joined")
+    requested_by_user: Mapped["User"] = relationship(foreign_keys=[requested_by], lazy="joined")
 
 
 class AuditLog(Base):

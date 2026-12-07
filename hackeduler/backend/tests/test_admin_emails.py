@@ -50,3 +50,30 @@ def test_no_admins_configured_sends_nothing_and_does_not_fail(req1, admin, data)
     r = req1.post("/api/bookings", json=booking_payload(data))
     assert r.status_code == 201, r.text
     assert _rows("booking_submitted_admin", r.json()["id"]) == []
+
+
+def test_change_request_email_names_the_person_who_asked(req1, req2, admin, data):
+    """A POC cancelling someone else's booking: the admin email says who asked, not the booking's owner."""
+    import uuid
+    from app.models import Booking
+    b = req1.post("/api/bookings", json=booking_payload(data)).json()
+    admin.post(f"/api/admin/bookings/{b['id']}/approve", json={"suitable_to_scan": True})
+    db = SessionLocal()
+    db.get(Booking, uuid.UUID(b["id"])).poc_email = "req2@test.local"
+    db.commit()
+    db.close()
+    assert req2.post(f"/api/bookings/{b['id']}/change-requests", json={"request_type": "cancel", "reason": "Duplicate request"}).status_code == 201
+    db = SessionLocal()
+    try:
+        row = db.scalars(select(EmailNotificationLog).where(EmailNotificationLog.template_key == "change_request_admin",
+                                                            EmailNotificationLog.booking_id == b["id"])).one()
+        requester_line = [ln for ln in row.body.splitlines() if "Requester:" in ln][0]
+    finally:
+        db.close()
+    def nm(c):
+        j = c.get("/api/auth/me").json()
+        return (j.get("user") or j)["full_name"]
+    name2, name1 = nm(req2), nm(req1)
+    assert name2 in requester_line and name1 not in requester_line
+    crs = admin.get("/api/admin/change-requests?status=pending").json()
+    assert crs[0]["requested_by_name"] == name2

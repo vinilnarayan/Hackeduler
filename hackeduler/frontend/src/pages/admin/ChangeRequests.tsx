@@ -28,7 +28,7 @@ export default function ChangeRequests() {
             <tbody className="divide-y divide-slate-100">{tbl.sorted.map((cr) => (
               <tr key={cr.id}>
                 <td className="td"><Pill className={cr.request_type === 'cancel' ? 'bg-red-100 text-red-800' : 'bg-blue-100 text-blue-800'}>{cr.request_type}</Pill></td>
-                <td className="td"><button className="text-left font-medium text-blue-800 hover:underline" onClick={() => setSel(cr.booking_id)}>{cr.booking.application_name}</button><div className="text-xs text-slate-500">{cr.booking.requester_name}</div><StatusBadge status={cr.booking.status} /></td>
+                <td className="td"><button className="text-left font-medium text-blue-800 hover:underline" onClick={() => setSel(cr.booking_id)}>{cr.booking.application_name}</button><div className="text-xs text-slate-500">{cr.requested_by_name ?? cr.booking.requester_name}</div><StatusBadge status={cr.booking.status} /></td>
                 <td className="td text-xs">{cr.booking.resource_display_name} ({cr.booking.engineer_name})<br />{fmt(cr.booking.start_date)} – {fmt(cr.booking.end_date)}</td>
                 <td className="td text-xs">{cr.proposed_start_date ? `Start ${fmt(cr.proposed_start_date)}` : '—'}</td>
                 <td className="td max-w-xs text-xs">{cr.reason}{cr.decision_note && <div className="mt-1 text-slate-500">Decision: {cr.decision_note}</div>}</td>

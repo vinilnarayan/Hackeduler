@@ -77,6 +77,7 @@ def _cr_out(cr: BookingChangeRequest) -> dict:
             "status": cr.status, "decided_by": str(cr.decided_by) if cr.decided_by else None,
             "decided_at": cr.decided_at.isoformat() if cr.decided_at else None, "decision_note": cr.decision_note,
             "created_at": cr.created_at.isoformat(),
+            "requested_by_name": cr.requested_by_user.full_name if cr.requested_by_user else None,
             "booking": {"application_name": cr.booking.application_name, "status": cr.booking.status,
                         "start_date": cr.booking.start_date.isoformat() if cr.booking.start_date else None,
                         "end_date": cr.booking.end_date.isoformat() if cr.booking.end_date else None,
