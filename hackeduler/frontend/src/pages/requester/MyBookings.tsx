@@ -5,7 +5,7 @@ import type { Booking, BookingStatus } from '../../api/types'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Empty, ErrorState, Field, KV, Modal, PageHeader, Pill, Spinner, StatusBadge, ReportBadge, ReportHistory, ReportLink } from '../../components/ui'
 import { fmt, fmtDateTime } from '../../lib/dates'
-import { STATUS_LABELS } from '../../lib/status'
+import { STATUS_LABELS, STATUS_ROW } from '../../lib/status'
 import { useAuth } from '../../lib/auth'
 import { useToast } from '../../lib/toast'
 import { useAsync } from '../../lib/useAsync'
@@ -65,7 +65,7 @@ export default function MyBookings() {
             <thead className="bg-slate-50"><tr><SortTh label="Application" k="app" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Version" k="version" sort={tbl.sort} onToggle={tbl.toggle} />{<SortTh label="My role" k="role" sort={tbl.sort} onToggle={tbl.toggle} />}<SortTh label="Requested by" k="by" sort={tbl.sort} onToggle={tbl.toggle} />{manyProducts && <SortTh label="Product" k="product" sort={tbl.sort} onToggle={tbl.toggle} />}<SortTh label="Implementation" k="impl" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Activity" k="activity" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="PCI scope" k="pci" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Resource" k="resource" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Dates" k="dates" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Status" k="status" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Report" k="report" sort={tbl.sort} onToggle={tbl.toggle} /><SortTh label="Submitted" k="submitted" sort={tbl.sort} onToggle={tbl.toggle} /></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {tbl.sorted.map((b) => (
-                <tr key={b.id} className="cursor-pointer hover:bg-slate-50" tabIndex={0} onClick={() => setSel(b)} onKeyDown={(e) => e.key === 'Enter' && setSel(b)}>
+                <tr key={b.id} className={`cursor-pointer ${STATUS_ROW[b.status]}`} tabIndex={0} onClick={() => setSel(b)} onKeyDown={(e) => e.key === 'Enter' && setSel(b)}>
                   <td className="td"><div className="font-medium">{b.application_name}</div><div className="text-xs text-slate-500"><span className="font-mono break-all">{b.id}</span></div></td>
                   <td className="td whitespace-nowrap">{b.application_version}</td>
                   <td className="td text-xs">{b.is_poc ? <Pill className="bg-accent-50 text-accent-700">POC</Pill> : b.is_mine ? <Pill className="bg-slate-100 text-slate-600">Requester</Pill> : <span className="text-slate-400">—</span>}</td>

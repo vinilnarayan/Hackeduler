@@ -321,4 +321,9 @@ When an SSO provider is enabled, the login page shows only the large SSO button 
 Spark posts each approved report (booking id, "Met Report"/"Not Met Report", SharePoint link) to Hackeduler. Setup: Admin > Integrations > Spark: generate the API key (shown once; give it to the Spark team), set "Address Spark calls" (internal address when Spark is on the same server/network, public URL otherwise), optionally restrict by IP, then switch the feed on. It is OFF by default. Migration 0028 adds the `booking_reports` history table (existing manual reports are copied in as the first entry) and the `spark_integration` settings row; nothing on existing bookings changes. Manual report entry still works and joins the same history. Rotating the key stops the old key at once. Spark may retry safely: a repeat of the current report is ignored without an email.
 
 ## Application version
-The version (1.0.0) is shown in About Hackeduler, the sidebar About link and the login page footer. To release a new version change `"version"` in `frontend/package.json` (the screens follow it) and `version=` in `backend/app/main.py` (API docs page), then run `./deploy.sh`.
+The version (V1.0.0(1)) is shown in About Hackeduler, the sidebar About link and the login page footer. It is written `V<version>(<build>)`, e.g. V1.0.0(1). To release a new version change `"version"` and `"appBuild"` (the build number) in `frontend/package.json` (the screens follow it) and `version=` in `backend/app/main.py` (API docs page), then run `./deploy.sh`.
+
+## Engineer pending actions (admin)
+Admins have a button beside the theme menu (tick icon, red count) that opens one popup of everything engineers still have to do: approved bookings whose end date has passed (**Mark complete**) and completed bookings with no report shared (**Share report**), grouped per engineer, with an *Open booking* link. It is view-only; engineers still complete bookings and share reports themselves.
+
+Booking rows in Admin Bookings, My Bookings and My Assignments carry a very light tint of the status colour.
