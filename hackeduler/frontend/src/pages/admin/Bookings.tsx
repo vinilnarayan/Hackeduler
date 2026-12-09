@@ -1,3 +1,4 @@
+import VersionCell from '../../components/VersionCell'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, CalendarPlus, Download, Search } from 'lucide-react'
@@ -70,7 +71,7 @@ export default function AdminBookings() {
                 <tr key={b.id} tabIndex={0} className={`cursor-pointer ${b.deleted_at ? 'bg-slate-100 text-slate-500 line-through dark:bg-slate-500/10' : STATUS_ROW[b.status]}`} onClick={() => setSel(b.id)} onKeyDown={(e) => e.key === 'Enter' && setSel(b.id)}>
                   <td className="td min-w-[17rem] font-mono text-xs break-all" title={b.id}>{b.id}</td>
                   <td className="td"><div className="font-medium">{b.application_name}</div><div className="mt-1"><ScanPill value={b.suitable_to_scan} /></div></td>
-                  <td className="td whitespace-nowrap">{b.application_version}</td>
+                  <VersionCell version={b.application_version} comment={b.additional_comments} />
                   <td className="td text-xs">{b.product_name ?? <span className="text-slate-400">—</span>}{b.implementation_name && <div className="text-slate-500">{b.implementation_name}</div>}</td>
                   <td className="td">{b.activity_name}<div className="text-xs text-slate-500">{b.duration_days ? `${b.duration_days}d` : 'no duration'}</div></td>
                   <td className="td">{b.pci_dss_scope ? 'Yes' : 'No'}</td>
