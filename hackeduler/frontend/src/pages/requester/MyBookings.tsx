@@ -1,3 +1,4 @@
+import VersionCell from '../../components/VersionCell'
 import { useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
 import { get, post, qs, validationMessage } from '../../api/client'
@@ -68,7 +69,7 @@ export default function MyBookings() {
               {tbl.sorted.map((b) => (
                 <tr key={b.id} className={`cursor-pointer ${STATUS_ROW[b.status]}`} tabIndex={0} onClick={() => setSel(b)} onKeyDown={(e) => e.key === 'Enter' && setSel(b)}>
                   <td className="td"><div className="font-medium">{b.application_name}</div><div className="text-xs text-slate-500"><span className="font-mono break-all">{b.id}</span></div></td>
-                  <td className="td whitespace-nowrap">{b.application_version}</td>
+                  <VersionCell version={b.application_version} comment={b.additional_comments} />
                   <td className="td text-xs">{b.is_poc ? <Pill className="bg-accent-50 text-accent-700">POC</Pill> : b.is_mine ? <Pill className="bg-slate-100 text-slate-600">Requester</Pill> : <span className="text-slate-400">—</span>}</td>
                   <td className="td text-xs">{b.is_mine ? 'You' : b.requester_name}</td>
                   {manyProducts && <td className="td text-xs">{b.product_name ?? '—'}</td>}

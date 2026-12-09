@@ -344,3 +344,6 @@ In the admin **Engineer pending actions** popup each row has a **Remove** button
 
 ## Days planned vs utilised
 Completing a booking records, automatically, the working days from its start to the completion day for each engineer (own calendar and leave). A **Days** column shows "Planned n · Utilised m" in Admin Bookings, My Bookings and My Assignments; the admin booking details show the work period per engineer; the dashboard's **Monthly resource utilisation (%)** counts utilised days for completed bookings (planned days for the rest). Completing a booking late therefore counts the late days: Spark's *Ready for Review* call is the exact signal. Bookings completed before V1.0.0(9) are not recalculated. Migration 0032 adds the `booking_utilization` table; run `./deploy.sh`.
+
+## Booking comment in the booking tables
+The comment the requester typed when making a booking now shows in small gray text directly under the **Version** in the booking tables of all three roles (Admin Bookings, requester My Bookings, engineer My Assignments): the first two lines, with the full text on hover. Bookings without a comment look as before. Display only; no migration and no API change.
