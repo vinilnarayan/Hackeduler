@@ -234,7 +234,7 @@ accepts `remove_password` and `unlink_sso`.
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/admin/dashboard?start&end&product_id&tag` (`tag` keeps bookings whose product or implementation carries that tag, case-insensitive; the CSV/Excel export accepts the same `tag`) | KPIs (today) + charts (range): monthly utilisation, activity distribution, status distribution, resource allocation, monthly volume |
+| GET | `/api/admin/dashboard?start&end&product_id&tag` (`tag` keeps bookings whose product or implementation carries that tag, case-insensitive; the CSV/Excel export accepts the same `tag`) | KPIs (today) + charts (range): monthly utilisation (`planned_days`, `actual_days`, `capacity_days`, `utilization_pct` = actual / capacity, `planned_pct`), activity distribution, status distribution, resource allocation, monthly volume |
 | GET | `/api/admin/reports/bookings.csv` / `.xlsx` `?status&start&end&resource_id` | Export (formula-injection safe, audited) |
 
 ### Suitable to scan
