@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Info, Loader2, Sparkles } from 'lucide-react'
 import { ApiError, get, post, validationMessage } from '../../api/client'
 import type { ActivityType, Booking } from '../../api/types'
 import { Field, PageHeader } from '../../components/ui'
+import { useAuth } from '../../lib/auth'
 import { fmt } from '../../lib/dates'
 import { useToast } from '../../lib/toast'
 import { useAsync } from '../../lib/useAsync'
@@ -47,6 +48,17 @@ export default function NewBooking() {
   const [checking, setChecking] = useState(false)
   const [checkErr, setCheckErr] = useState<string | null>(null)
   const [form, setForm] = useState({ application_name: '', application_version: '', pci_dss_scope: '' as '' | 'yes' | 'no', poc_name: '', poc_email: '', additional_comments: '' })
+  // The POC defaults to the logged-in user. Fields the requester has typed in (or cleared) are never overwritten.
+  const me = useAuth()?.user
+  const pocTouched = useRef({ poc_name: false, poc_email: false })
+  useEffect(() => {
+    if (!me) return
+    setForm((f) => ({
+      ...f,
+      poc_name: pocTouched.current.poc_name || f.poc_name ? f.poc_name : (me.full_name ?? ''),
+      poc_email: pocTouched.current.poc_email || f.poc_email ? f.poc_email : (me.email ?? ''),
+    }))
+  }, [me?.id, me?.full_name, me?.email])   // eslint-disable-line react-hooks/exhaustive-deps
   const [submitting, setSubmitting] = useState(false)
   const [submitErr, setSubmitErr] = useState<string | null>(null)
   const activity = useMemo(() => acts.data?.find((a) => a.id === activityId), [acts.data, activityId])
@@ -72,7 +84,7 @@ export default function NewBooking() {
     return () => clearTimeout(t)
   }, [activityId, start, extra])
 
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value })
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { if (k === 'poc_name' || k === 'poc_email') pocTouched.current[k] = true; setForm({ ...form, [k]: e.target.value }) }
   const formValid = form.application_name.trim() && form.application_version.trim() && form.pci_dss_scope && form.poc_name.trim() && validPocEmails(form.poc_email)
   const ready = !!check?.available
 
@@ -190,7 +202,7 @@ export default function NewBooking() {
           </fieldset>
           <div />
           <Field label="POC name *" htmlFor="pn"><input id="pn" className="input" maxLength={255} value={form.poc_name} onChange={set('poc_name')} required /></Field>
-          <Field label="POC email *" htmlFor="pe" hint="You can enter several addresses, separated by commas." error={form.poc_email && !validPocEmails(form.poc_email) ? 'Enter valid email addresses (up to 10), separated by commas' : undefined}>
+          <Field label="POC email *" htmlFor="pe" hint="Filled from your account. You can change it or add more addresses, separated by commas." error={form.poc_email && !validPocEmails(form.poc_email) ? 'Enter valid email addresses (up to 10), separated by commas' : undefined}>
             <input id="pe" type="text" inputMode="email" className="input" maxLength={2000} placeholder="name@company.com, other@company.com" value={form.poc_email} onChange={set('poc_email')} required />
           </Field>
           <div className="md:col-span-2"><Field label="Additional comments" htmlFor="ac"><textarea id="ac" className="input min-h-20" maxLength={4000} value={form.additional_comments} onChange={set('additional_comments')} /></Field></div>
