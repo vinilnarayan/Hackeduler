@@ -104,6 +104,7 @@ def dashboard(start: date | None = None, end: date | None = None, product_id: uu
     used_by_resource: Counter = Counter()
     planned_by_month: Counter = Counter()
     actual_by_month: Counter = Counter()
+    actual_by_resource: Counter = Counter()
     used_pairs = set()
     planned_pairs = set()
     for rid, d, bid in used_rows:
@@ -124,6 +125,7 @@ def dashboard(start: date | None = None, end: date | None = None, product_id: uu
             used_pairs.add((rid, d))
             used_by_month[_month_start(d)] += 1
             actual_by_month[_month_start(d)] += 1
+            actual_by_resource[rid] += 1
             used_by_resource[rid] += 1
     cap_by_month: Counter = Counter()
     cap_by_resource: Counter = Counter()
@@ -141,7 +143,8 @@ def dashboard(start: date | None = None, end: date | None = None, product_id: uu
         months.append(m)
         m = _next_month(m)
     total_cap = sum(cap_by_month.values())
-    total_used = sum(v for k, v in used_by_resource.items() if k in {r.id for r in active})
+    # Utilisation = days actually worked on completed bookings / capacity (planned days are shown separately)
+    total_used = sum(v for k, v in actual_by_resource.items() if k in {r.id for r in active})
 
     # ---- booking stats
     pf = extra_filters
@@ -212,7 +215,8 @@ def dashboard(start: date | None = None, end: date | None = None, product_id: uu
             "monthly_utilization": [
                 {"month": mm.strftime("%Y-%m"), "used_days": used_by_month[mm], "capacity_days": cap_by_month[mm],
                  "planned_days": planned_by_month[mm], "actual_days": actual_by_month[mm],
-                 "utilization_pct": round(100 * used_by_month[mm] / cap_by_month[mm], 1) if cap_by_month[mm] else 0.0}
+                 "planned_pct": round(100 * planned_by_month[mm] / cap_by_month[mm], 1) if cap_by_month[mm] else 0.0,
+                 "utilization_pct": round(100 * actual_by_month[mm] / cap_by_month[mm], 1) if cap_by_month[mm] else 0.0}
                 for mm in months],
             "activity_distribution": [{"activity": k, "count": v} for k, v in activity_counts.most_common()],
             "status_distribution": [{"status": s, "label": BookingStatus.LABELS[s], "count": status_counts.get(s, 0)}

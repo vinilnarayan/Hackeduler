@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, Boxes, CalendarClock, CheckCircle2, Clock, Download, Gauge, Plane, Server, ShieldCheck, FileCheck2, Table2, UserCheck, XCircle } from 'lucide-react'
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { get, qs } from '../../api/client'
 import type { AdminBooking, BookingStatus, Product } from '../../api/types'
 import { AdminBookingModal } from '../../components/AdminBookingModal'
@@ -13,6 +13,7 @@ import { useAsync } from '../../lib/useAsync'
 import { SortTh, useSort } from '../../components/SortTh'
 
 const SERIES = '#2a78d6'
+const PLANNED = '#94a3b8'
 const AXIS = { fontSize: 11, fill: '#64748b' }
 
 function ChartCard({ title, children, table }: { title: string; children: ReactNode; table: { cols: string[]; rows: (string | number)[][] } }) {
@@ -66,7 +67,7 @@ export default function AdminDashboard() {
         <StatCard label="Occupied today" value={k.occupied_today} icon={<CalendarClock className="h-5 w-5" />} tone="red" />
         <StatCard label="Pending reservations today" value={k.reserved_today} icon={<Clock className="h-5 w-5" />} tone="blue" />
         <StatCard label="Engineers on leave" value={k.on_leave_today} icon={<Plane className="h-5 w-5" />} tone="slate" />
-        <StatCard label="Utilisation (range)" value={`${k.utilization_pct}%`} icon={<Gauge className="h-5 w-5" />} tone="violet" />
+        <StatCard label="Utilisation (range)" hint="Actual days ÷ capacity" value={`${k.utilization_pct}%`} icon={<Gauge className="h-5 w-5" />} tone="violet" />
         <Link to="/admin/bookings?status=pending_approval"><StatCard label="Pending requests" value={k.pending_requests} icon={<Clock className="h-5 w-5" />} tone="blue" /></Link>
         <StatCard label="Approved" value={k.approved} icon={<CheckCircle2 className="h-5 w-5" />} tone="green" />
         <StatCard label="Completed" value={k.completed} icon={<CheckCircle2 className="h-5 w-5" />} tone="violet" />
@@ -80,11 +81,13 @@ export default function AdminDashboard() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="Monthly resource utilisation (%)" table={{ cols: ['Month', 'Planned days', 'Utilised days', 'Capacity days', 'Utilisation %'], rows: ch.monthly_utilization.map((m: any) => [m.month, m.planned_days, m.used_days, m.capacity_days, m.utilization_pct]) }}>
-          <ResponsiveContainer><BarChart data={ch.monthly_utilization} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--color-slate-100)" /><XAxis dataKey="month" tick={AXIS} tickLine={false} axisLine={{ stroke: 'var(--color-slate-300)' }} /><YAxis tick={AXIS} tickLine={false} axisLine={false} domain={[0, 100]} unit="%" />
-            <Tooltip {...tip} formatter={(v: any, _n, p: any) => [`${v}% (${p.payload.used_days}/${p.payload.capacity_days} days; ${p.payload.actual_days} completed (actual) + ${p.payload.used_days - p.payload.actual_days} planned)`, 'Utilisation']} />
-            <Bar dataKey="utilization_pct" fill={SERIES} radius={[4, 4, 0, 0]} maxBarSize={28}>{ch.monthly_utilization.map((m: any) => <Cell key={m.month} fill={SERIES} fillOpacity={m.month === new Date().toISOString().slice(0, 7) ? 0.5 : 1} />)}</Bar>
+        <ChartCard title="Monthly resource utilisation: planned vs actual (working days)" table={{ cols: ['Month', 'Planned days', 'Actual days', 'Capacity days', 'Utilisation %'], rows: ch.monthly_utilization.map((m: any) => [m.month, m.planned_days, m.actual_days, m.capacity_days, `${m.utilization_pct}%`]) }}>
+          <ResponsiveContainer><BarChart data={ch.monthly_utilization} margin={{ top: 16, right: 8, left: -8, bottom: 0 }} barGap={2}>
+            <CartesianGrid vertical={false} stroke="var(--color-slate-100)" /><XAxis dataKey="month" tick={AXIS} tickLine={false} axisLine={{ stroke: 'var(--color-slate-300)' }} /><YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} />
+            <Tooltip {...tip} formatter={(v: any, name: any) => [`${v} days`, name]} labelFormatter={(l: any, pl: any) => { const p = pl?.[0]?.payload; return p ? `${l} · capacity ${p.capacity_days} days · utilisation ${p.utilization_pct}% (actual ÷ capacity)` : l }} />
+            <Legend wrapperStyle={{ fontSize: 12 }} />
+            <Bar dataKey="planned_days" name="Planned" fill={PLANNED} radius={[4, 4, 0, 0]} maxBarSize={22}><LabelList dataKey="planned_days" position="top" style={{ fontSize: 10, fill: '#475569' }} />{ch.monthly_utilization.map((m: any) => <Cell key={m.month} fill={PLANNED} fillOpacity={m.month === new Date().toISOString().slice(0, 7) ? 0.55 : 1} />)}</Bar>
+            <Bar dataKey="actual_days" name="Actual" fill={SERIES} radius={[4, 4, 0, 0]} maxBarSize={22}><LabelList dataKey="actual_days" position="top" style={{ fontSize: 10, fill: '#1d4ed8' }} />{ch.monthly_utilization.map((m: any) => <Cell key={m.month} fill={SERIES} fillOpacity={m.month === new Date().toISOString().slice(0, 7) ? 0.5 : 1} />)}</Bar>
           </BarChart></ResponsiveContainer>
         </ChartCard>
         <ChartCard title="Monthly booking volume (submitted)" table={{ cols: ['Month', 'Requests'], rows: ch.monthly_volume.map((m: any) => [m.month, m.count]) }}>

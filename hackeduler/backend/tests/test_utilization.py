@@ -84,3 +84,26 @@ def test_dashboard_counts_actual_days_for_completed(req1, admin, data, monkeypat
     after = {m["month"]: m for m in admin.get("/api/admin/dashboard" + qs).json()["charts"]["monthly_utilization"]}
     assert after[month]["planned_days"] == before[month]["planned_days"]
     assert after[month]["used_days"] < before[month]["used_days"] and after[month]["actual_days"] >= 1
+
+
+def test_utilisation_is_actual_over_capacity(req1, admin, data, monkeypatch):
+    """Monthly and top-card utilisation = days actually worked on completed bookings / capacity (planned is separate)."""
+    bid = _approved(req1, admin, data)
+    b = admin.get(f"/api/admin/bookings/{bid}").json()["booking"]
+    qs = f"?start={b['start_date'][:8]}01&end=2027-12-31"
+    month = b["start_date"][:7]
+
+    def snap():
+        d = admin.get("/api/admin/dashboard" + qs).json()
+        return d["kpis"], {m["month"]: m for m in d["charts"]["monthly_utilization"]}
+    k0, m0 = snap()
+    assert m0[month]["planned_days"] >= b["days_planned"] and m0[month]["actual_days"] == 0
+    assert m0[month]["utilization_pct"] == 0.0 and k0["utilization_pct"] == 0.0          # nothing completed yet
+    _set_completion_day(monkeypatch, date.fromisoformat(b["start_date"]))
+    admin.post(f"/api/admin/bookings/{bid}/complete", json={})
+    k1, m1 = snap()
+    cap, act = m1[month]["capacity_days"], m1[month]["actual_days"]
+    assert act >= 1 and m1[month]["utilization_pct"] == round(100 * act / cap, 1)
+    assert m1[month]["planned_pct"] == round(100 * m1[month]["planned_days"] / cap, 1)
+    total_cap = sum(m["capacity_days"] for m in m1.values())
+    assert k1["utilization_pct"] == round(100 * sum(m["actual_days"] for m in m1.values()) / total_cap, 1)

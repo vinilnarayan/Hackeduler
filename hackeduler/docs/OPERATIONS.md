@@ -347,3 +347,8 @@ Completing a booking records, automatically, the working days from its start to 
 
 ## Booking comment in the booking tables
 The comment the requester typed when making a booking now shows in small gray text directly under the **Version** in the booking tables of all three roles (Admin Bookings, requester My Bookings, engineer My Assignments): the first two lines, with the full text on hover. Bookings without a comment look as before. Display only; no migration and no API change.
+
+## Utilisation: planned vs actual, and admin completion
+- **Monthly resource utilisation** is now a grouped bar chart per month: **Planned** (days booked) next to **Actual** (days really worked on completed bookings); the Table button shows Month, Planned days, Actual days, Capacity days and Utilisation %.
+- **Utilisation % = Actual days / Capacity days** (monthly chart and the top **Utilisation** card). Planned days are shown separately and no longer mixed in. A month looks low until its bookings are marked completed; the current month is drawn lighter. The *Resource-wise allocation* chart still shows booked days.
+- **Admin can complete any approved booking** (including ones with an engineer) from the booking details, with the **Mark completed** button, when the engineer forgot. Days utilised are worked out automatically as for any completion. API: `POST /api/admin/bookings/{id}/complete` (already existed; only the button was hidden for bookings with an engineer). No migration.
