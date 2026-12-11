@@ -12,9 +12,12 @@ import { ReportHistory } from '../components/ui'
 const cfg = { enabled: false, complete_enabled: false, status_endpoint: 'http://x/api/integrations/spark/bookings/status', has_key: false, key_prefix: null, key_created_at: null, key_last_used_at: null, base_url: null, allowed_ips: [], allowed_hosts: ['sharepoint.com'], endpoint: 'http://x/api/integrations/spark/reports',
   recent_calls: [{ at: '2026-12-04T10:00:00Z', result: 'duplicate', status: 200, ip: '10.0.0.5', booking_id: 'abcdef12-0000', report_type: 'Met Report' }] }
 
+const hk = { chat_enabled: false, ai_enabled: false, provider: 'anthropic', base_url: null, model: null, has_key: false, key_hint: null, daily_limit: 50, timeout_seconds: 30, ai_ready: false, mode: 'rules', default_urls: { anthropic: 'https://api.anthropic.com', openai: '' }, last_test_at: null, last_test_ok: null, last_test_message: null }
+const getBoth = (u: string) => Promise.resolve(u.includes('/assistant') ? hk : cfg)
+
 describe('Integrations page', () => {
   it('shows the feed, generates a key once and lists recent calls', async () => {
-    api.get.mockResolvedValue(cfg)
+    api.get.mockImplementation(getBoth)
     api.post.mockResolvedValue({ ...cfg, has_key: true, key_prefix: 'hk_spark_AbCd', api_key: 'hk_spark_AbCdSECRET' })
     render(<MemoryRouter><Integrations /></MemoryRouter>)
     expect(await screen.findByText(/Spark – report feed/)).toBeTruthy()
@@ -25,7 +28,7 @@ describe('Integrations page', () => {
   })
 
   it('saves the internal address and allow-lists', async () => {
-    api.get.mockResolvedValue(cfg)
+    api.get.mockImplementation(getBoth)
     api.put.mockResolvedValue(cfg)
     render(<MemoryRouter><Integrations /></MemoryRouter>)
     await screen.findByText(/Spark – report feed/)
@@ -38,7 +41,7 @@ describe('Integrations page', () => {
 
 describe('Spark: mark completed', () => {
   it('has its own switch and shows the endpoint', async () => {
-    api.get.mockResolvedValue({ ...cfg, has_key: true, recent_calls: [{ at: '2026-12-07T11:00:00Z', call: 'status', result: 'completed', status: 200, ip: '10.0.0.5', booking_id: 'abcdef12-0000' }] })
+    api.get.mockImplementation((u: string) => Promise.resolve(u.includes('/assistant') ? hk : { ...cfg, has_key: true, recent_calls: [{ at: '2026-12-07T11:00:00Z', call: 'status', result: 'completed', status: 200, ip: '10.0.0.5', booking_id: 'abcdef12-0000' }] }))
     api.put.mockResolvedValue(cfg)
     render(<MemoryRouter><Integrations /></MemoryRouter>)
     expect(await screen.findByText(/Spark – mark bookings completed/)).toBeTruthy()
@@ -64,7 +67,7 @@ describe('ReportHistory', () => {
 
 describe('Where Spark calls from', () => {
   it('Allow next to a seen address adds it to the allowed list', async () => {
-    api.get.mockResolvedValue(cfg)
+    api.get.mockImplementation(getBoth)
     api.put.mockResolvedValue(cfg)
     render(<MemoryRouter><Integrations /></MemoryRouter>)
     await screen.findByText(/Spark – report feed/)

@@ -9,6 +9,7 @@ import { useTheme } from '../lib/theme'
 import { ThemeMenu } from './ThemeMenu'
 import { CompletionReminder } from './CompletionReminder'
 import { PendingActions } from './PendingActions'
+import { Hackie } from './Hackie'
 import { TodayReminder } from './TodayReminder'
 import { AboutDialog, APP_VERSION_LABEL, CONTACT_EMAIL, CREDIT, Logo } from './Brand'
 
@@ -194,6 +195,7 @@ export function Layout() {
         <footer className="border-t border-slate-200 px-4 py-2 text-center text-xs text-slate-500">Designed and developed by {CREDIT} · <a className="text-accent-700 underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></footer>
       </div>
       <AboutDialog open={about} onClose={() => setAbout(false)} />
+      <Hackie />
     </div>
   )
 }

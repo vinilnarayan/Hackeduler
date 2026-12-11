@@ -295,3 +295,12 @@ The end date does not matter, no email is sent, the status history reads "Marked
 
 ### Days planned and utilised (automatic)
 When a booking is completed (engineer, admin or Spark) the app saves, per engineer of the booking, the **working days from the planned start to the completion day** (weekends, holidays and that engineer's leave skipped; at least 1). Nobody enters it. Booking objects carry `days_planned`, `days_utilized` (null until completed) and `completed_on`; admin booking objects also carry `utilization[]` (per engineer: `planned_days`, `utilized_days`, `worked_from`, `worked_until`). `GET /api/admin/dashboard` `charts.monthly_utilization[]` adds `planned_days` and `actual_days`; `used_days` now counts the days actually worked for completed bookings and planned days for other approved bookings. Bookings completed before this version have no figure and keep counting their planned days.
+
+
+## Hackie assistant (read-only)
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/assistant/status` | Any signed-in user: `{name, enabled, mode: rules\|ai, role, suggestions, greeting}` |
+| POST | `/api/assistant/ask` | Any signed-in user, only while the chat is switched on. Body `{message (<=500), history[<=8 {role,text}], context}`. Returns `{text, table, sources, lookups, suggestions, context, mode, note, name}`. 403 `assistant_disabled` when off. Audited as `assistant.ask` / `assistant.ask_ai` |
+| GET / PUT | `/api/admin/assistant` | Admin: `chat_enabled`, `ai_enabled`, `provider` (`anthropic`\|`openai`), `base_url`, `model`, `api_key` (write-only), `clear_key`, `daily_limit`, `timeout_seconds`. The key is never returned (only `has_key`, `key_hint`). |
+| POST | `/api/admin/assistant/test` | Admin: one tiny request with the saved settings; stores and returns `{ok, message}` |
