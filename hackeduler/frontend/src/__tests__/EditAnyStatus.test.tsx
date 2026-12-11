@@ -34,6 +34,7 @@ describe('Admin can modify a booking in any status', () => {
     fireEvent.change(screen.getByLabelText('Version'), { target: { value: '2' } })
     fireEvent.change(screen.getByLabelText(/Reason for change/), { target: { value: 'fix' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'No, save without email' }))
     await vi.waitFor(() => expect(api.patch).toHaveBeenCalled())
     expect(api.patch.mock.calls[0][1]).toMatchObject({ application_version: '2', reason: 'fix' })
   })

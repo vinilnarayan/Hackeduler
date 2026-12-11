@@ -38,6 +38,7 @@ describe('Modify booking: end date', () => {
     expect(api.post).toHaveBeenCalledWith('/api/admin/availability/range', expect.objectContaining({ end_date: '2027-03-10', exclude_booking_id: 'b1', resource_id: 'r1' }))
     fireEvent.change(screen.getByLabelText(/Reason for change/), { target: { value: 'extend' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'No, save without email' }))
     await vi.waitFor(() => expect(api.patch).toHaveBeenCalled())
     expect(api.patch.mock.calls[0][1]).toMatchObject({ end_date: '2027-03-10', reason: 'extend' })
   })

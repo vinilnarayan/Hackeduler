@@ -367,9 +367,9 @@ def complete(booking_id: uuid.UUID, body: CompleteIn | None = None, db: Session 
 
 @router.patch("/bookings/{booking_id}")
 def modify(booking_id: uuid.UUID, body: BookingModify, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
-    changes = body.model_dump(exclude_unset=True, exclude={"reason", "force"})
+    changes = body.model_dump(exclude_unset=True, exclude={"reason", "force", "notify"})
     changes = {k: v for k, v in changes.items() if v is not None or k == "additional_comments"}
-    b = booking_service.modify(db, admin, booking_id, changes, body.reason, _force(body.force))
+    b = booking_service.modify(db, admin, booking_id, changes, body.reason, _force(body.force), notify=body.notify)
     commit(db)
     return _out(db, b)
 

@@ -367,6 +367,7 @@ class BookingModify(Strict):
     additional_resources: list[ExtraResourceIn] | None = Field(default=None, max_length=10)
     reason: str = Field(min_length=1, max_length=2000)
     force: ForceIn | None = None
+    notify: bool = True      # admin: False = save without emailing the POC / requester (the choice is audited)
 
 
 class ResourceBookingEdit(Strict):

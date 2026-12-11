@@ -134,7 +134,8 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
       {tab === 'edit' && (b.status === 'approved' || b.status === 'completed') && (
         <div className="mb-4"><ReportEditor key={`edit-${b.id}-${b.report_shared}-${b.report_type}-${b.report_comments}-${b.report_url}`} booking={b} url={`/api/admin/bookings/${b.id}/report`} onSaved={changed} /></div>
       )}
-      {tab === 'edit' && <EditBooking b={b} run={force.run} onSaved={() => { toast('success', 'Booking updated'); setTab('overview'); changed() }} />}
+      {tab === 'edit' && <EditBooking b={b} run={force.run} onCancel={() => setTab('overview')}
+        onSaved={(n) => { toast('success', n === true ? 'Booking updated. Email sent to the POC and requester.' : n === false ? 'Booking updated. No email was sent.' : 'Booking updated'); setTab('overview'); changed() }} />}
       {tab === 'audit' && (
         <ol className="space-y-3">{data.audit.slice().reverse().map((a: AuditEntry) => (
           <li key={a.id} className="rounded border border-slate-200 p-2 text-sm">
@@ -189,7 +190,7 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
   )
 }
 
-function EditBooking({ b, run, onSaved }: { b: AdminBooking; run: ReturnType<typeof useForceFlow>['run']; onSaved: () => void }) {
+function EditBooking({ b, run, onSaved, onCancel }: { b: AdminBooking; run: ReturnType<typeof useForceFlow>['run']; onSaved: (notified: boolean | null) => void; onCancel: () => void }) {
   const resources = useAsync<ResourceAdmin[]>(() => get('/api/admin/resources'))
   const acts = useAsync<ActivityType[]>(() => get('/api/admin/activity-types?include_deleted=true'))
   const products = useAsync<Product[]>(() => get('/api/admin/products'))
@@ -201,6 +202,7 @@ function EditBooking({ b, run, onSaved }: { b: AdminBooking; run: ReturnType<typ
     poc_email: b.poc_email, additional_comments: b.additional_comments ?? '', reason: '',
   })
   const [busy, setBusy] = useState(false)
+  const [ask, setAsk] = useState(false)      // the "notify the POC and requester?" question
   const noSchedule = !['pending_approval', 'approved', 'completed'].includes(b.status)   // rejected / cancelled / expired: no reservation
   // Additional resources ("Also block other resources"): pre-filled from the booking, edited as one full list.
   const initialExtras = b.extra_resources ?? []
@@ -264,11 +266,32 @@ function EditBooking({ b, run, onSaved }: { b: AdminBooking; run: ReturnType<typ
     if (force) out.force = force
     return out
   }
+  // Anything except the internal "suitable to scan" decision is emailed to the POC / requester, so only then is the admin asked.
+  const notifiable = () => Object.keys(body()).some((k) => !['reason', 'suitable_to_scan', 'force'].includes(k))
+  async function save(notify: boolean | null) {
+    setAsk(false); setBusy(true)
+    await run((force) => patch(`/api/admin/bookings/${b.id}`, { ...body(force), ...(notify === null ? {} : { notify }) }), () => onSaved(notify))
+    setBusy(false)
+  }
+  const resName = (id: string) => { const r = resources.data?.find((x) => x.id === id); return r ? `${r.display_name} – ${r.engineer_name}` : '' }
+  const summary = (): string[] => {
+    const o = body(); const out: string[] = []
+    if ('resource_id' in o) out.push(`Resource: ${b.resource_display_name ?? 'none'} → ${resName(o.resource_id) || 'new resource'}`)
+    if ('start_date' in o) out.push(`Start date: ${fmt(b.start_date)} → ${fmt(o.start_date)}`)
+    if ('end_date' in o) out.push(`End date: ${fmt(b.end_date)} → ${fmt(o.end_date)}`)
+    else if ('duration_days' in o || 'recalculate' in o || 'activity_type_id' in o || 'additional_days' in o) out.push('Duration / activity changed')
+    for (const [k, l] of [['application_name', 'Application'], ['application_version', 'Version'], ['poc_name', 'POC name'], ['poc_email', 'POC email'], ['additional_comments', 'Comments']] as const)
+      if (k in o) out.push(`${l}: ${(b as any)[k] || '—'} → ${o[k] || '—'}`)
+    if ('pci_dss_scope' in o) out.push(`PCI DSS scope: ${b.pci_dss_scope ? 'Yes' : 'No'} → ${o.pci_dss_scope ? 'Yes' : 'No'}`)
+    if ('additional_resources' in o) out.push('Additional resources changed')
+    if ('product_id' in o || 'implementation_id' in o) out.push('Product / implementation changed')
+    return out
+  }
   const act = acts.data?.find((a) => a.id === f.activity_type_id)
   const needsRes = act?.requires_resource ?? b.requires_resource
   const prod = products.data?.find((p) => p.id === f.product_id)
   return (
-    <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); setBusy(true); await run((force) => patch(`/api/admin/bookings/${b.id}`, body(force)), onSaved); setBusy(false) }}>
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (notifiable()) setAsk(true); else save(null) }}>
       <p className="text-xs text-slate-500">All changes are revalidated on the server, audited with previous values, and notify the POC if the booking is approved. The old reservation is only released when the new allocation commits.</p>
       {noSchedule && <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm" role="note">This booking is {STATUS_LABELS[b.status].toLowerCase()}, so it holds no reservation: its details and product can be edited, but not its dates, activity or resources.</p>}
       <fieldset disabled={noSchedule} className="m-0 min-w-0 space-y-4 border-0 p-0">
@@ -356,7 +379,24 @@ function EditBooking({ b, run, onSaved }: { b: AdminBooking; run: ReturnType<typ
         <Field label="Implementation" htmlFor="e-impl"><select id="e-impl" className="input" value={f.implementation_id} onChange={s('implementation_id')} disabled={!prod}><option value="">— None —</option>{prod?.implementations.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></Field>
       </div>
       <Field label="Reason for change *" htmlFor="e-r"><textarea id="e-r" className="input min-h-16" maxLength={2000} value={f.reason} onChange={s('reason')} /></Field>
-      <div className="flex justify-end"><button className="btn-primary" disabled={busy || !f.reason.trim()}>{busy ? 'Saving…' : 'Save changes'}</button></div>
+      <div className="flex justify-end gap-2"><button type="button" className="btn-secondary" disabled={busy} onClick={onCancel}>Cancel</button><button className="btn-primary" disabled={busy || !f.reason.trim()}>{busy ? 'Saving…' : 'Save changes'}</button></div>
+      <Modal open={ask} onClose={() => setAsk(false)} title="Notify about this change?" size="md"
+        footer={<>
+          <button type="button" className="btn-secondary" onClick={() => setAsk(false)}>Cancel update</button>
+          <button type="button" className="btn-secondary" onClick={() => save(false)}>No, save without email</button>
+          <button type="button" className="btn-success" onClick={() => save(true)}>Yes, save and send email</button>
+        </>}>
+        <div className="space-y-3 text-sm">
+          <p>Do you want to email the requester and POC about this update?</p>
+          <div className="space-y-1 rounded-md bg-slate-100 p-3 text-xs" data-testid="notify-who">
+            <div><b>Requester:</b> {b.source === 'requester' && b.requester_name ? `${b.requester_name} (${b.requester_email})` : 'no separate requester (booked by an admin)'}</div>
+            <div><b>POC:</b> {f.poc_name} ({f.poc_email})</div>
+            <div><b>Cc:</b> the assigned engineer(s){'resource_id' in body() && b.engineer_name ? `, and the previous engineer (${b.engineer_name})` : ''}</div>
+          </div>
+          <ul className="space-y-0.5 border-l-4 border-amber-400 pl-2 text-xs text-slate-600" data-testid="notify-summary">{summary().map((l) => <li key={l}>{l}</li>)}</ul>
+          <p className="text-xs text-slate-500">“Cancel update” saves nothing and takes you back to the form.</p>
+        </div>
+      </Modal>
     </form>
   )
 }
