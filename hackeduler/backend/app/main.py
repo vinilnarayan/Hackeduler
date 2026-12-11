@@ -16,7 +16,7 @@ from .security import decode_session_token
 from .hostguard import host_allowed, reject_angle_brackets
 from .context import acting_admin_var, client_ip_var, request_id_var
 from .errors import ServiceError
-from .routers import admin_pending, admin_bookings, admin_config, admin_products, admin_reports, admin_team_calendar, auth, integrations, requester, resource, sso
+from .routers import assistant, admin_pending, admin_bookings, admin_config, admin_products, admin_reports, admin_team_calendar, auth, integrations, requester, resource, sso
 from .security import limiter
 from .services import audit
 
@@ -138,6 +138,8 @@ app.include_router(admin_products.router)
 app.include_router(admin_bookings.router)
 app.include_router(admin_reports.router)
 app.include_router(admin_pending.router)
+app.include_router(assistant.public)
+app.include_router(assistant.admin)
 app.include_router(integrations.public)
 app.include_router(integrations.admin)
 app.include_router(admin_team_calendar.router)

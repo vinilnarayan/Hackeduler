@@ -5,6 +5,7 @@ import { ErrorState, Field, PageHeader, Pill, Spinner } from '../../components/u
 import { fmtDateTime } from '../../lib/dates'
 import { useToast } from '../../lib/toast'
 import { useAsync } from '../../lib/useAsync'
+import { HackieSettings } from '../../components/HackieSettings'
 
 interface Call { at: string; call?: 'status'; result: 'saved' | 'duplicate' | 'rejected' | 'completed' | 'already_completed'; status: number; ip?: string; code?: string; booking_id?: string; report_name?: string; report_type?: string }
 interface SparkCfg {
@@ -47,7 +48,7 @@ export default function IntegrationsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Integrations" subtitle="Let other internal systems send data to Hackeduler." />
+      <PageHeader title="Integrations" subtitle="Let other internal systems send data to Hackeduler, and set up the Hackie chat assistant." />
       <section className="card space-y-4 p-4">
         <div className="flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-sm font-semibold"><Plug className="h-4 w-4" />Spark – report feed {c.enabled ? <Pill className="bg-green-100 text-green-800">On</Pill> : <Pill>Off</Pill>}</h2>
@@ -126,6 +127,8 @@ export default function IntegrationsPage() {
               </tr>))}</tbody></table></div>
         )}
       </section>
+
+      <HackieSettings />
     </div>
   )
 }

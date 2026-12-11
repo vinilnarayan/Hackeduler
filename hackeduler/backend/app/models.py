@@ -529,6 +529,26 @@ class SparkIntegration(Base):
     allowed_hosts: Mapped[Any] = mapped_column(JSONType, default=lambda: ["sharepoint.com"])
 
 
+class AssistantSettings(Base):
+    """Single row (id=1): the Hackie chat assistant. ``chat_enabled`` shows the chat to everyone; ``ai_enabled`` makes it use an
+    AI model (otherwise it answers from rules). The API key is stored encrypted and never returned."""
+    __tablename__ = "assistant_settings"
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, default=1)
+    chat_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    ai_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    provider: Mapped[str] = mapped_column(Text, default="anthropic", server_default="anthropic")   # anthropic | openai
+    base_url: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    api_key_encrypted: Mapped[str | None] = mapped_column(Text)
+    api_key_hint: Mapped[str | None] = mapped_column(Text)            # last 4 characters, for display
+    daily_limit: Mapped[int] = mapped_column(Integer, default=50, server_default="50")   # questions per user per day (0 = unlimited)
+    timeout_seconds: Mapped[int] = mapped_column(Integer, default=30, server_default="30")
+    last_test_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_test_ok: Mapped[bool | None] = mapped_column(Boolean)
+    last_test_message: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 class ApplicationSetting(Base):
     __tablename__ = "application_settings"
     key: Mapped[str] = mapped_column(String, primary_key=True)
