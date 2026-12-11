@@ -77,3 +77,28 @@ def test_change_request_email_names_the_person_who_asked(req1, req2, admin, data
     assert name2 in requester_line and name1 not in requester_line
     crs = admin.get("/api/admin/change-requests?status=pending").json()
     assert crs[0]["requested_by_name"] == name2
+
+
+def test_admin_modify_can_skip_the_email_and_records_the_choice(admin, req1, data):
+    """notify=false: the change is saved and audited, nobody is emailed; notify omitted/true: the usual email."""
+    from datetime import timedelta
+    from app.services import email_sender
+    from .conftest import MON, booking_payload
+    from app.db import SessionLocal
+    from app.models import AuditLog
+    r = admin.post("/api/admin/bookings", json=booking_payload(data, application_name="Quiet App"))
+    assert r.status_code == 201, r.text
+    bid = r.json()["id"]
+    email_sender.SENT_MESSAGES.clear()
+    quiet = admin.patch(f"/api/admin/bookings/{bid}", json={"poc_name": "New POC", "reason": "typo", "notify": False})
+    assert quiet.status_code == 200 and quiet.json()["poc_name"] == "New POC"
+    assert not email_sender.SENT_MESSAGES
+    loud = admin.patch(f"/api/admin/bookings/{bid}", json={"poc_name": "Louder POC", "reason": "again"})
+    assert loud.status_code == 200 and loud.json()["poc_name"] == "Louder POC"
+    db = SessionLocal()
+    try:
+        actions = [a.action for a in db.query(AuditLog).filter(AuditLog.booking_id == bid).order_by(AuditLog.created_at).all()]
+        assert actions.count("booking.modified") == 2 and actions.count("booking.modified_no_email") == 1 and actions.count("booking.modified_email") == 1
+    finally:
+        db.close()
+    assert admin.patch(f"/api/admin/bookings/{bid}", json={"poc_name": "X", "reason": "r", "notify": "maybe"}).status_code == 422

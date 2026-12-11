@@ -1085,8 +1085,8 @@ MULTI_FIELDS = {"additional_resources"}   # the full desired list of additional 
 
 
 def modify(db: Session, admin: User, booking_id: uuid.UUID, changes: dict[str, Any], reason: str,
-           force: ForceOptions | None = None, *, as_resource: bool = False) -> Booking:
-    """Admin modification. ``as_resource=True`` is the assigned security engineer editing the booking DETAILS of their
+           force: ForceOptions | None = None, *, as_resource: bool = False, notify: bool = True) -> Booking:
+    """Admin modification. ``notify=False`` saves without emailing anyone (the admin's choice, recorded in the audit trail). ``as_resource=True`` is the assigned security engineer editing the booking DETAILS of their
     own approved booking (application, PCI scope, POC, comments) - never dates, activity, resource or product."""
     if as_resource:
         if not admin.is_resource or admin.resource_id is None:
@@ -1320,7 +1320,10 @@ def modify(db: Session, admin: User, booking_id: uuid.UUID, changes: dict[str, A
         audit.record(db, "booking.reopened", admin, entity_type="booking", entity_id=b.id, booking_id=b.id,
                      previous={"status": BookingStatus.COMPLETED}, new={"status": BookingStatus.APPROVED}, reason=reason)
 
-    if changed - SCAN_FIELDS:      # every change to a booking, in any status, is emailed (the internal scan decision is not) to the POC / requester (engineers in Cc)
+    if changed - SCAN_FIELDS and not notify:
+        audit.record(db, "booking.modified_no_email", admin, entity_type="booking", entity_id=b.id, booking_id=b.id,
+                     new={"email": "skipped by the administrator"}, reason=reason)
+    elif changed - SCAN_FIELDS:      # every change to a booking, in any status, is emailed (the internal scan decision is not) to the POC / requester (engineers in Cc)
         labels = {"resource_id": "Resource", "start_date": "Start date", "end_date": "End date",
                   "activity_name_snapshot": "Activity type", "duration_days": "Duration (working days)",
                   "application_name": "Application name", "application_version": "Application version",
@@ -1352,6 +1355,8 @@ def modify(db: Session, admin: User, booking_id: uuid.UUID, changes: dict[str, A
                 lines.append(f"- {labels[k]}: {before.get(k)} -> {after.get(k)}")
         notifications.notify_modified(db, b, "\n".join(lines) or "Booking details updated.", reason, previous_engineers=old_engineers,
                                       modified_by=admin.full_name)
+        audit.record(db, "booking.modified_email", admin, entity_type="booking", entity_id=b.id, booking_id=b.id,
+                     new={"email": "queued to the POC and requester"}, reason=reason)
         if "poc_email" in changed and before.get("poc_email"):
             # People taken off the POC list still get told - but only them: everyone still on the list already got the email above.
             still_notified = {a.lower() for a in notifications.poc_recipients(db, b)}
@@ -1360,7 +1365,7 @@ def modify(db: Session, admin: User, booking_id: uuid.UUID, changes: dict[str, A
                 notifications.enqueue_poc(db, "booking_modified_poc", removed,
                                           notifications.booking_context(b, **{"Change Summary": "\n".join(lines), "Reason": reason,
                                                                               "Modified By": admin.full_name}), b.id)
-    if b.status == BookingStatus.APPROVED:
+    if b.status == BookingStatus.APPROVED and notify:
         initiation.send_if_due(db, b)  # rescheduled (new start date) and already inside the window => send again now
     return b
 
