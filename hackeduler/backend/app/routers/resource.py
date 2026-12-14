@@ -19,7 +19,7 @@ from ..db import get_db
 from ..deps import require_lead, require_resource
 from ..errors import bad_request, not_found
 from ..models import Booking, BookingResourceLock, BookingStatus, LockStatus, ResourceLeave, ResourceNote, User
-from ..schemas import ReportIn, ResourceBookingEdit, Strict, booking_requester_out
+from ..schemas import CompleteIn, ReportIn, ResourceBookingEdit, Strict, booking_requester_out
 from ..services import audit, booking_service, conflicts, reports, settings_service
 from ..services import availability
 from ..services.availability import now_utc
@@ -154,9 +154,10 @@ def complete_all(db: Session = Depends(get_db), user: User = Depends(require_res
 
 
 @router.post("/bookings/{booking_id}/complete")
-def complete(booking_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(require_resource)):
-    """The assigned engineer closes one of their own bookings once its end date has passed."""
-    b = booking_service.mark_completed(db, user, booking_id)
+def complete(booking_id: uuid.UUID, body: CompleteIn | None = None, db: Session = Depends(get_db),
+             user: User = Depends(require_resource)):
+    """The assigned engineer closes one of their own approved bookings. Before the end date a comment is required."""
+    b = booking_service.mark_completed(db, user, booking_id, body.note if body else None)
     commit(db)
     db.refresh(b)
     return _out(b)

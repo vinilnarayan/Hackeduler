@@ -60,7 +60,7 @@ def test_engineer_marks_completed_audited_and_cannot_close_unfinished_or_foreign
     eng = _eng(admin, data)
     stranger = _eng(admin, data, "eng2@test.local", 1)
     assert stranger.post(f"/api/resource/bookings/{b['id']}/complete").status_code == 404
-    assert eng.post(f"/api/resource/bookings/{future['id']}/complete").status_code == 409   # has not ended yet
+    assert eng.post(f"/api/resource/bookings/{future['id']}/complete").status_code == 422   # not ended: a comment is required
     r = eng.post(f"/api/resource/bookings/{b['id']}/complete")
     assert r.status_code == 200 and r.json()["status"] == "completed"
     assert eng.post(f"/api/resource/bookings/{b['id']}/complete").status_code == 409        # already completed
@@ -95,3 +95,33 @@ def test_today_activity_lists_only_todays_reservation_days(admin, data):
     out = eng.get("/api/resource/today").json()
     assert out["date"] == date.today().isoformat() and [i["id"] for i in out["items"]] == [b["id"]] and out["on_leave"] is None
     assert _eng(admin, data, "eng2@test.local", 1).get("/api/resource/today").json()["items"] == []
+
+
+def test_engineer_completes_early_only_with_a_comment(admin, data):
+    from app.models import BookingUtilization
+    future = admin.post("/api/admin/bookings", json=booking_payload(data, start=MON + timedelta(days=28))).json()
+    pending = admin.post("/api/admin/bookings", json=booking_payload(data, start=MON + timedelta(days=60), resource_idx=1)).json()
+    eng = _eng(admin, data)
+    url = f"/api/resource/bookings/{future['id']}/complete"
+    for body in (None, {}, {"note": ""}, {"note": "   "}, {"note": "ab"}):
+        r = eng.post(url, json=body) if body is not None else eng.post(url)
+        assert r.status_code == 422 and r.json()["error"]["code"] == "completion_note_required", r.text
+    assert _status(future["id"]) == "approved"
+    assert eng.post(url, json={"note": "x" * 2001}).status_code == 422
+    r = eng.post(url, json={"note": "Scope was smaller than planned"})
+    assert r.status_code == 200 and r.json()["status"] == "completed"
+    db = SessionLocal()
+    a = db.scalars(select(AuditLog).where(AuditLog.action == "booking.completed", AuditLog.booking_id == uuid.UUID(future["id"]))).all()
+    u = db.scalars(select(BookingUtilization).where(BookingUtilization.booking_id == uuid.UUID(future["id"]))).all()
+    db.close()
+    assert a and a[0].reason.startswith("Completed early (planned end ") and "Scope was smaller than planned" in a[0].reason
+    assert u and u[0].utilized_days <= u[0].planned_days
+    # someone else's booking is a 404 whatever the comment; an already-completed one a 409
+    assert _eng(admin, data, "eng2@test.local", 1).post(url, json={"note": "trying it on"}).status_code == 404
+    assert eng.post(url, json={"note": "again please"}).status_code == 409
+    assert admin.post(f"/api/admin/bookings/{pending['id']}/complete", json={}).status_code == 200   # admin: no comment needed
+
+
+def test_ended_booking_still_completes_without_a_comment(admin, data):
+    b = _ended(admin, data)
+    assert _eng(admin, data).post(f"/api/resource/bookings/{b['id']}/complete").status_code == 200

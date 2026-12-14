@@ -1037,10 +1037,14 @@ def mark_completed(db: Session, actor: User, booking_id: uuid.UUID, note: str | 
                                                   or any(r.id == actor.resource_id for r in b.extra_resources))
         if not actor.is_resource or not mine:
             raise not_found("Booking")             # same answer whether it does not exist or belongs to someone else
-        if b.end_date is None or b.end_date >= settings_service.org_today(db):
-            raise conflict("Only a booking whose end date has passed can be marked completed.", "invalid_state")
     if b.status != BookingStatus.APPROVED:
         raise conflict("Only approved bookings can be marked completed.", "invalid_state")
+    if not actor.is_admin and b.end_date is not None and b.end_date >= settings_service.org_today(db):
+        # An engineer closing a booking BEFORE its planned end date must say why (kept in the history and audit).
+        note = (note or "").strip()
+        if len(note) < 3:
+            raise bad_request("A comment is required to complete a booking before its end date.", "completion_note_required")
+        note = f"Completed early (planned end {b.end_date.strftime('%d %b %Y')}): {note[:500]}"
     prev = audit.booking_snapshot(b)
     _set_status(db, b, BookingStatus.COMPLETED, actor, note or "Marked completed")
     db.flush()

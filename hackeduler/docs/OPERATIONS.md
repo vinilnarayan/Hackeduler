@@ -362,3 +362,6 @@ In **Admin → Bookings → Modify / Reassign**, Save asks *Notify about this ch
 
 ## Engineer: pending actions and ID search
 Engineers get the same clipboard button as admins in the header: **My pending actions** (bookings to mark complete, reports to share), own items only, **no Remove** button (only admins hide items). **My assignments** search also finds a booking by its ID or the first characters of it.
+
+## Engineer: completing early
+In **My assignments → open an approved booking**, **Mark completed early** (end date still ahead) asks for a mandatory comment explaining why; after the end date the button is **Mark completed** and the comment is optional. The comment appears in the booking's Audit tab for admins. Actual days used are counted up to the completion day (fewer than planned); the remaining planned days stay reserved, as with an admin's early completion.
