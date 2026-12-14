@@ -12,7 +12,7 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import String, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -102,8 +102,11 @@ def list_bookings(status: str | None = None, report: str | None = Query(None, pa
         stmt = stmt.where(Booking.report_shared.is_(False))
     if q:
         like = f"%{q}%"
-        stmt = stmt.where(or_(Booking.application_name.ilike(like), Booking.application_version.ilike(like),
-                              Booking.poc_name.ilike(like)))
+        conds = [Booking.application_name.ilike(like), Booking.application_version.ilike(like), Booking.poc_name.ilike(like)]
+        idq = q.strip().lower()
+        if re.fullmatch(r"[0-9a-f-]+", idq):   # looks like (the start of) a booking ID
+            conds.append(func.lower(func.cast(Booking.id, String)).like(idq + "%"))
+        stmt = stmt.where(or_(*conds))
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
     rows = db.scalars(stmt.order_by(Booking.start_date.desc()).limit(limit).offset(offset)).unique().all()
     return {"total": total, "items": [_out(b) for b in rows]}
@@ -131,6 +134,14 @@ def pending_completion(db: Session = Depends(get_db), user: User = Depends(requi
     rows = booking_service.pending_completion(db, user.resource_id)
     today = settings_service.org_today(db)
     return {"count": len(rows), "items": [{**_out(b), "days_ago": (today - b.end_date).days} for b in rows]}
+
+
+@router.get("/pending-actions")
+def my_pending_actions(db: Session = Depends(get_db), user: User = Depends(require_resource)):
+    """The engineer's own to-do list (mark complete / share report): the admin 'pending actions' list for this one
+    engineer. Read-only; items an admin removed from the pending lists stay hidden."""
+    from .admin_pending import build
+    return build(db, only_resource_id=user.resource_id)
 
 
 @router.post("/pending-completion/complete-all")

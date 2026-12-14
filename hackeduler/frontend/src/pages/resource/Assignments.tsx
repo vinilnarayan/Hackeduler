@@ -30,7 +30,7 @@ export default function Assignments() {
     <div>
       <PageHeader title="My assignments" subtitle="Bookings assigned to you. Open one to edit its details or record whether the report has been shared." />
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <div className="relative"><Search className="absolute top-2.5 left-2.5 h-4 w-4 text-slate-400" /><input className="input w-64 pl-8" placeholder="Search application, version, POC" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="relative"><Search className="absolute top-2.5 left-2.5 h-4 w-4 text-slate-400" /><input className="input w-72 pl-8" placeholder="Search ID, application, version, POC" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <select className="input w-44" aria-label="Report filter" value={report} onChange={(e) => setReport(e.target.value)}><option value="">All reports</option><option value="shared">Report shared</option><option value="pending">Not shared</option></select>
         <select className="input w-44" aria-label="Status filter" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All statuses</option><option value="approved">Approved</option><option value="completed">Completed</option></select>
       </div>

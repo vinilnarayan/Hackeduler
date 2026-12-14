@@ -183,6 +183,7 @@ export function Layout() {
           )}
           <div className="flex-1" />
           {isAdmin && <PendingActions />}
+          {user?.role === 'resource' && <PendingActions mine />}
           <ThemeMenu />
           {topBar && <button type="button" className="btn-secondary hidden px-2 lg:inline-flex" aria-label="About Hackeduler" onClick={() => setAbout(true)}><Info className="h-4 w-4" aria-hidden /></button>}
           <div className="text-right text-sm">

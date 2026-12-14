@@ -64,3 +64,16 @@ describe('Status row tints', () => {
     for (const s of ['pending_approval', 'approved', 'completed', 'rejected', 'cancelled', 'expired'] as const) expect(STATUS_ROW[s]).toMatch(/-50|-100/)
   })
 })
+
+describe('Engineer: my pending actions', () => {
+  it('uses the engineer endpoint, shows only own items and has no Remove button', async () => {
+    api.get.mockReset(); api.get.mockResolvedValue({ ...data, counts: { ...data.counts, total: 1, complete: 1, report: 0 }, engineers: [data.engineers[0]] })
+    render(<MemoryRouter><PendingActions mine /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: /My pending actions, 1 pending/ }))
+    expect(await screen.findByText(/9 days overdue/)).toBeTruthy()
+    expect(api.get).toHaveBeenCalledWith('/api/resource/pending-actions')
+    expect(screen.queryByText(/Remove/)).toBeNull()
+    expect(screen.queryByText(/nothing pending/)).toBeNull()
+    expect(screen.getByText('Open booking').getAttribute('href')).toBe('/assignments?booking=aaaa1111-0000-0000')
+  })
+})

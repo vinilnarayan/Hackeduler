@@ -214,3 +214,40 @@ def test_demoting_the_last_admin_via_role_change_is_refused(admin, data):
     users = {u["email"]: u for u in admin.get("/api/admin/users").json()}
     r = admin.patch(f"/api/admin/users/{users['admin@test.local']['id']}", json={"role": "resource", "resource_id": str(data["resources"][0].id)})
     assert r.status_code == 422
+
+
+def test_resource_searches_own_bookings_by_id_prefix(admin, data):
+    mine = _booking(admin, data, 0)
+    other = _booking(admin, data, 1, application_name="Other App")
+    _make_resource_user(admin, data["resources"][0])
+    eng = Api("eng1@test.local")
+    def ids(q): return {b["id"] for b in eng.get("/api/resource/bookings", params={"q": q}).json()["items"]}
+    assert ids(mine["id"]) == {mine["id"]}
+    assert ids(mine["id"][:8].upper()) == {mine["id"]}
+    assert ids(other["id"]) == set()            # someone else's booking never shows up
+
+
+def test_resource_own_pending_actions_has_only_own_items(admin, data):
+    from app.db import SessionLocal
+    from app.models import Booking
+    mine = _booking(admin, data, 0)
+    other = _booking(admin, data, 1, application_name="Other App")
+    db = SessionLocal()
+    for bid in (mine["id"], other["id"]):
+        b = db.get(Booking, uuid.UUID(bid)); b.start_date = date.today() - timedelta(days=10); b.end_date = date.today() - timedelta(days=3)
+    db.commit(); db.close()
+    _make_resource_user(admin, data["resources"][0])
+    eng = Api("eng1@test.local")
+    j = eng.get("/api/resource/pending-actions").json()
+    assert j["counts"]["total"] == 1 and j["engineers"][0]["items"][0]["booking_id"] == mine["id"]
+    assert admin.get("/api/admin/pending-actions").json()["counts"]["total"] == 2
+    assert eng.get("/api/admin/pending-actions").status_code == 403
+    assert eng.post(f"/api/admin/bookings/{mine['id']}/dismiss-pending", json={}).status_code == 403
+    admin.post(f"/api/admin/bookings/{mine['id']}/dismiss-pending", json={})
+    assert eng.get("/api/resource/pending-actions").json()["counts"]["total"] == 0
+
+
+def test_non_id_search_text_does_not_match_every_booking(admin, data):
+    _booking(admin, data, 0)
+    _make_resource_user(admin, data["resources"][0])
+    assert Api("eng1@test.local").get("/api/resource/bookings", params={"q": "zzz-nothing"}).json()["items"] == []

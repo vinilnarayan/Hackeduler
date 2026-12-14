@@ -304,3 +304,5 @@ When a booking is completed (engineer, admin or Spark) the app saves, per engine
 | POST | `/api/assistant/ask` | Any signed-in user, only while the chat is switched on. Body `{message (<=500), history[<=8 {role,text}], context}`. Returns `{text, table, sources, lookups, suggestions, context, mode, note, name}`. 403 `assistant_disabled` when off. Audited as `assistant.ask` / `assistant.ask_ai` |
 | GET / PUT | `/api/admin/assistant` | Admin: `chat_enabled`, `ai_enabled`, `provider` (`anthropic`\|`openai`), `base_url`, `model`, `api_key` (write-only), `clear_key`, `daily_limit`, `timeout_seconds`. The key is never returned (only `has_key`, `key_hint`). |
 | POST | `/api/admin/assistant/test` | Admin: one tiny request with the saved settings; stores and returns `{ok, message}` |
+
+| GET | `/api/resource/pending-actions` | (engineer) The engineer's own to-do list, same shape as `/api/admin/pending-actions` but only this engineer: `kind: complete` (approved, end date passed) and `report` (completed, no report shared). Read-only; items an admin removed stay hidden |
