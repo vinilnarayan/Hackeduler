@@ -113,7 +113,7 @@ resources answer 404.
 | GET | `/api/resource/calendar?month=YYYY-MM&week=YYYY-MM-DD` (`week` = just that Monday-first week) | Month grid (Monday-first weeks) for the signed-in resource: per day `state` (booked, conflict, leave, holiday, weekend, tentative, free), booking ids, holiday and leave; plus booking details and a summary (working days, booked, leave, free, on hold, holidays, clashes). Defaults to the current month; bad month -> 422 |
 | GET | `/api/resource/today` | Login reminder: my confirmed reservation days for today (bookings + leave) |
 | GET | `/api/resource/pending-completion` | Login reminder: my approved bookings whose end date has passed (`count`, `items` with `days_ago`) |
-| POST | `/api/resource/bookings/{id}/complete`, `/api/resource/pending-completion/complete-all` | Close my own ended booking(s) (audited `booking.completed`; 409 before the end date has passed) |
+| POST | `/api/resource/bookings/{id}/complete`, `/api/resource/pending-completion/complete-all` | Close my own ended booking(s) (audited `booking.completed`; before the end date a comment is required, see below) |
 | GET | `/api/resource/bookings?status&report=shared\|pending&q` | Approved / completed bookings that use their resource (as primary or additional) |
 | GET | `/api/resource/bookings/{id}` | One assigned booking |
 | PATCH | `/api/resource/bookings/{id}` | The assigned engineer edits the DETAILS of their own approved booking: any of `application_name, application_version, pci_dss_scope, poc_name, poc_email, additional_comments` plus **required** `reason` (dates, activity, resource and product are refused). Audited under the engineer; sends the "Booking Updated" email naming them |
@@ -306,3 +306,5 @@ When a booking is completed (engineer, admin or Spark) the app saves, per engine
 | POST | `/api/admin/assistant/test` | Admin: one tiny request with the saved settings; stores and returns `{ok, message}` |
 
 | GET | `/api/resource/pending-actions` | (engineer) The engineer's own to-do list, same shape as `/api/admin/pending-actions` but only this engineer: `kind: complete` (approved, end date passed) and `report` (completed, no report shared). Read-only; items an admin removed stay hidden |
+
+| POST | `/api/resource/bookings/{id}/complete` | (engineer, own approved booking) Body `{note?}`. **Before the end date a `note` of 3–500 characters is required** (422 `completion_note_required`); it is stored in the status history and audit as `Completed early (planned end …): <note>`. After the end date the note is optional. 404 for someone else's booking, 409 if not approved |

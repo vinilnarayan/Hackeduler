@@ -2,7 +2,9 @@ import VersionCell from '../../components/VersionCell'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Search } from 'lucide-react'
-import { get, qs } from '../../api/client'
+import { get, post, qs, validationMessage } from '../../api/client'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { useToast } from '../../lib/toast'
 import type { Booking } from '../../api/types'
 import { ReportEditor } from '../../components/ReportEditor'
 import { ResourceDetailsEditor } from '../../components/ResourceDetailsEditor'
@@ -20,12 +22,15 @@ export default function Assignments() {
   const [report, setReport] = useState('')
   const [status, setStatus] = useState('')
   const [editing, setEditing] = useState(false)
+  const [completing, setCompleting] = useState(false)
+  const toast = useToast()
   const [params, setParams] = useSearchParams()
   const [sel, setSelState] = useState<string | null>(params.get('booking'))   // opened from the dashboard calendar
-  const setSel = (id: string | null) => { setSelState(id); setEditing(false); if (!id && params.has('booking')) setParams({}, { replace: true }) }
+  const setSel = (id: string | null) => { setSelState(id); setEditing(false); setCompleting(false); if (!id && params.has('booking')) setParams({}, { replace: true }) }
   const { data, error, loading, reload } = useAsync<{ total: number; items: Row[] }>(() => get('/api/resource/bookings' + qs({ q, report, status })), [q, report, status])
   const tbl = useSort(data?.items, { id: (b) => b.id, app: (b) => b.application_name, version: (b) => b.application_version, activity: (b) => b.activity_name, dates: (b) => b.start_date, poc: (b) => b.poc_name, status: (b) => b.status, report: (b) => (b.report_shared ? (b.report_type ?? 'Shared') : '') })
   const current = data?.items.find((b) => b.id === sel) ?? null
+  const early = !!current?.end_date && current.end_date >= new Date().toLocaleDateString('en-CA')   // end date not yet passed: a comment is required
   return (
     <div>
       <PageHeader title="My assignments" subtitle="Bookings assigned to you. Open one to edit its details or record whether the report has been shared." />
@@ -52,7 +57,7 @@ export default function Assignments() {
       {current && (
         <Modal open onClose={() => setSel(null)} size="lg" title={<span>{current.application_name} <span className="ml-1 align-middle"><StatusBadge status={current.status} /></span></span>}>
           <div className="space-y-4">
-            {current.status === 'approved' && !editing && <div className="flex justify-end"><button className="btn-secondary" onClick={() => setEditing(true)}>Edit details</button></div>}
+            {current.status === 'approved' && !editing && <div className="flex justify-end gap-2"><button className="btn-success" onClick={() => setCompleting(true)}>{early ? 'Mark completed early' : 'Mark completed'}</button><button className="btn-secondary" onClick={() => setEditing(true)}>Edit details</button></div>}
             {editing && <ResourceDetailsEditor booking={current} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); reload() }} />}
             <KV items={[
               ['Booking ID', <span className="font-mono text-xs break-all">{current.id}</span>], ['Application', `${current.application_name} v${current.application_version}`], ['Activity', current.duration_days ? `${current.activity_name} (${current.duration_days} working days)` : current.activity_name],
@@ -66,6 +71,17 @@ export default function Assignments() {
             <ReportEditor key={`${current.id}-${current.report_shared}-${current.report_type}-${current.report_comments}-${current.report_url}`} booking={current} url={`/api/resource/bookings/${current.id}/report`} onSaved={() => reload()} />
           </div>
         </Modal>
+      )}
+      {current && (
+        <ConfirmDialog open={completing} tone="success" confirmLabel="Mark completed" onClose={() => setCompleting(false)}
+          title={early ? 'Mark this assessment completed early?' : 'Mark this assessment completed?'}
+          requireReason={early} reasonLabel={early ? 'Why are you completing it early?' : 'Comment (optional)'}
+          message={<><b>{current.application_name} v{current.application_version}</b>{early ? <> was planned to end on <b>{fmt(current.end_date)}</b>.</> : <> ended on <b>{fmt(current.end_date)}</b>.</>}
+            <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">Completing it records the days actually worked in the utilisation reports{early ? ', and the administrator will see your comment' : ''}.</div></>}
+          onConfirm={async (note) => {
+            try { await post(`/api/resource/bookings/${current.id}/complete`, { note: note || null }); toast('success', early ? 'Booking marked completed (early). Your comment was recorded.' : 'Booking marked completed'); setCompleting(false); setSel(null); reload() }
+            catch (e) { toast('error', validationMessage(e)) }
+          }} />
       )}
     </div>
   )
