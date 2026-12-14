@@ -54,3 +54,17 @@ describe('Engineer: mark completed', () => {
     expect(api.post).not.toHaveBeenCalled()
   })
 })
+
+describe('Open booking link while already on My assignments', () => {
+  it('opens the booking when ?booking= changes', async () => {
+    Object.values(api).forEach((m) => m.mockReset())
+    api.get.mockResolvedValue({ total: 1, items: [mk('2999-01-01')] })
+    const { MemoryRouter: MR, useNavigate } = await import('react-router-dom')
+    function Go() { const n = useNavigate(); return <button onClick={() => n('/?booking=b1')}>go</button> }
+    render(<MR><Go /><Assignments /></MR>)
+    await screen.findByText('Portal')
+    expect(screen.queryByRole('button', { name: 'Edit details' })).toBeNull()
+    fireEvent.click(screen.getByText('go'))
+    expect(await screen.findByRole('button', { name: 'Edit details' })).toBeTruthy()
+  })
+})
