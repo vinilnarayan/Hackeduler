@@ -1,5 +1,5 @@
 import VersionCell from '../../components/VersionCell'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { get, post, qs, validationMessage } from '../../api/client'
@@ -27,6 +27,9 @@ export default function Assignments() {
   const [params, setParams] = useSearchParams()
   const [sel, setSelState] = useState<string | null>(params.get('booking'))   // opened from the dashboard calendar
   const setSel = (id: string | null) => { setSelState(id); setEditing(false); setCompleting(false); if (!id && params.has('booking')) setParams({}, { replace: true }) }
+  // the header's "Open booking" link changes ?booking= while this page is already open: follow it
+  const wanted = params.get('booking')
+  useEffect(() => { if (wanted) { setSelState(wanted); setEditing(false); setCompleting(false) } }, [wanted])
   const { data, error, loading, reload } = useAsync<{ total: number; items: Row[] }>(() => get('/api/resource/bookings' + qs({ q, report, status })), [q, report, status])
   const tbl = useSort(data?.items, { id: (b) => b.id, app: (b) => b.application_name, version: (b) => b.application_version, activity: (b) => b.activity_name, dates: (b) => b.start_date, poc: (b) => b.poc_name, status: (b) => b.status, report: (b) => (b.report_shared ? (b.report_type ?? 'Shared') : '') })
   const current = data?.items.find((b) => b.id === sel) ?? null
