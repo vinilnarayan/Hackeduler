@@ -15,6 +15,10 @@ router = APIRouter(prefix="/api/admin/pending-actions", tags=["admin"], dependen
 
 @router.get("")
 def pending_actions(db: Session = Depends(get_db)) -> dict:
+    return build(db)
+
+
+def build(db: Session, only_resource_id=None) -> dict:
     """Per active engineer: bookings to mark complete (approved, end date passed) and reports to share
     (completed, no report shared yet). A booking with several engineers appears under each of them."""
     today = settings_service.org_today(db)
@@ -25,7 +29,8 @@ def pending_actions(db: Session = Depends(get_db)) -> dict:
             | ((Booking.status == BookingStatus.COMPLETED) & (Booking.report_shared.is_not(True)))
         ).order_by(Booking.end_date, Booking.created_at)
     ).unique().all()
-    resources = {r.id: r for r in db.scalars(select(SecurityResource).where(SecurityResource.is_active.is_(True))).all()}
+    resources = {r.id: r for r in db.scalars(select(SecurityResource).where(SecurityResource.is_active.is_(True))).all()
+                 if only_resource_id is None or r.id == only_resource_id}
     by_engineer: dict = {rid: [] for rid in resources}
     for b in rows:
         kind = "complete" if b.status == BookingStatus.APPROVED else "report"

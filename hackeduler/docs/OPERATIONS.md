@@ -368,3 +368,6 @@ On the requester's **New booking** form, **POC name** and **POC email** are fill
 
 ## Modifying a booking: notify or not
 In **Admin → Bookings → Modify / Reassign**, Save asks *Notify about this change?* (only when something other than the internal scan decision changed). **Yes** saves and sends the usual "Booking Updated" email; **No** saves without any email (also to the previous engineer/POC); **Cancel update** saves nothing and returns to the form. The form's **Cancel** button discards the edits and returns to Overview. The audit log records `booking.modified_email` or `booking.modified_no_email`.
+
+## Engineer: pending actions and ID search
+Engineers get the same clipboard button as admins in the header: **My pending actions** (bookings to mark complete, reports to share), own items only, **no Remove** button (only admins hide items). **My assignments** search also finds a booking by its ID or the first characters of it.

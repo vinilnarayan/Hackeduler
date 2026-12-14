@@ -25,7 +25,7 @@ const days = (n: number | null, kind: Item['kind']) =>
   n == null ? '' : kind === 'complete' ? (n <= 0 ? 'ended today' : `${n} day${n === 1 ? '' : 's'} overdue`) : n <= 0 ? 'finished today' : `Finished ${n} day${n === 1 ? '' : 's'} ago`
 
 /** Admin header button: everything the engineers still have to do (mark complete / share report), in one popup. */
-export function PendingActions() {
+export function PendingActions({ mine = false }: { mine?: boolean } = {}) {
   const [data, setData] = useState<Data | null>(null)
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState<Filter>('all')
@@ -36,7 +36,7 @@ export function PendingActions() {
 
   const load = () => {
     setLoading(true)
-    Promise.resolve(get<Data>('/api/admin/pending-actions'))
+    Promise.resolve(get<Data>(mine ? '/api/resource/pending-actions' : '/api/admin/pending-actions'))
       .then((d) => { if (d?.counts) { setData(d); setFailed(false) } })
       .catch(() => setFailed(true))
       .finally(() => setLoading(false))
@@ -50,12 +50,12 @@ export function PendingActions() {
 
   return (
     <>
-      <button type="button" className="btn-secondary relative px-2" aria-label={`Engineer pending actions${total ? `, ${total} pending` : ''}`} title="Engineer pending actions"
+      <button type="button" className="btn-secondary relative px-2" aria-label={`${mine ? 'My' : 'Engineer'} pending actions${total ? `, ${total} pending` : ''}`} title={mine ? 'My pending actions' : 'Engineer pending actions'}
         onClick={() => { setOpen(true); load() }}>
         <ClipboardCheck className="h-4 w-4" aria-hidden />
         {total > 0 && <span className="absolute -right-1.5 -top-1.5 min-w-[1.1rem] rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-[1.1rem] text-white">{total}</span>}
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} size="lg" title={`Engineer pending actions${data ? ` – as of ${fmt(data.as_of)}` : ''}`}
+      <Modal open={open} onClose={() => setOpen(false)} size="lg" title={`${mine ? 'My' : 'Engineer'} pending actions${data ? ` – as of ${fmt(data.as_of)}` : ''}`}
         footer={<button className="btn-primary" onClick={() => setOpen(false)}>Close</button>}>
         {loading && !data ? <Spinner /> : failed && !data ? <p className="text-sm text-red-700">Could not load the pending actions.</p> : data && (
           <div className="space-y-4 text-sm">
@@ -65,7 +65,7 @@ export function PendingActions() {
                   className={`rounded-full border px-3 py-1 text-xs font-medium ${filter === k ? 'border-accent-600 bg-accent-600 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{label}</button>
               ))}
             </div>
-            <p className="text-slate-600">Across {data.counts.engineers_with_items} engineer{data.counts.engineers_with_items === 1 ? '' : 's'} · {data.counts.engineers_without_items} {data.counts.engineers_without_items === 1 ? 'has' : 'have'} nothing pending</p>
+            {!mine && <p className="text-slate-600">Across {data.counts.engineers_with_items} engineer{data.counts.engineers_with_items === 1 ? '' : 's'} · {data.counts.engineers_without_items} {data.counts.engineers_without_items === 1 ? 'has' : 'have'} nothing pending</p>}
             {groups.length === 0 && <p className="rounded-md border border-slate-200 p-4 text-center text-slate-600">Nothing pending. All caught up.</p>}
             {groups.map((e) => (
               <section key={e.resource_id} aria-label={e.name}>
@@ -78,8 +78,8 @@ export function PendingActions() {
                         <b>{i.application_name}</b> <span className="text-slate-600">v{i.application_version}</span>{i.activity_name ? ` · ${i.activity_name}` : ''}
                         <span className="block text-xs text-slate-600">{fmt(i.start_date)} – {fmt(i.end_date)} · {days(i.days_since_end, i.kind)} · <span className="font-mono">{i.booking_id.slice(0, 8)}</span></span>
                       </span>
-                      <Link className="text-xs text-accent-700 underline" to={`/admin/bookings?booking=${i.booking_id}`} onClick={() => setOpen(false)}>Open booking</Link>
-                      <button type="button" className="btn-secondary px-2 py-0.5 text-xs text-red-700" aria-label={`Remove ${i.application_name} from the pending list`} onClick={() => setDel(i)}><Trash2 className="h-3.5 w-3.5" />Remove</button>
+                      <Link className="text-xs text-accent-700 underline" to={mine ? `/assignments?booking=${i.booking_id}` : `/admin/bookings?booking=${i.booking_id}`} onClick={() => setOpen(false)}>Open booking</Link>
+                      {!mine && <button type="button" className="btn-secondary px-2 py-0.5 text-xs text-red-700" aria-label={`Remove ${i.application_name} from the pending list`} onClick={() => setDel(i)}><Trash2 className="h-3.5 w-3.5" />Remove</button>}
                     </li>
                   ))}
                 </ul>
