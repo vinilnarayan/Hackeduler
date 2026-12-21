@@ -374,3 +374,6 @@ Engineers get the same clipboard button as admins in the header: **My pending ac
 
 ## Engineer: completing early
 In **My assignments → open an approved booking**, **Mark completed early** (end date still ahead) asks for a mandatory comment explaining why; after the end date the button is **Mark completed** and the comment is optional. The comment appears in the booking's Audit tab for admins. Actual days used are counted up to the completion day (fewer than planned); the remaining planned days stay reserved, as with an admin's early completion.
+
+## Team Calendar: scans that need no resource
+The day pop-up has a separate **Scans without a resource** section (XBOW etc.), the grid shows a purple chip on those days, and the **Engineer** filter has **⚙ XBOW scans (no resource)** to show only them. They do not count as booked days and do not change who is free.

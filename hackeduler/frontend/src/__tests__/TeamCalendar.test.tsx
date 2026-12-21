@@ -166,3 +166,41 @@ describe('Team Calendar', () => {
     })
   })
 })
+
+describe('Team Calendar: scans that need no resource', () => {
+  const scan = { booking_id: 'x1', application_name: 'Loan Portal', application_version: '2.0', activity_name: 'XBOW Automated Scan', status: 'approved', start_date: '2099-03-02', end_date: '2099-03-03' }
+  const withScans = { ...cal, summary: { ...cal.summary, scan_days: 1 }, days: cal.days.map((d) => d.date === '2099-03-02' ? { ...d, scans: [scan] } : d) }
+  beforeEach(() => { api.get.mockReset(); api.get.mockResolvedValue(withScans) })
+
+  it('shows a chip on the day and a separate section in the pop-up with a link to the booking', async () => {
+    render(<MemoryRouter><TeamCalendar /></MemoryRouter>)
+    expect((await screen.findByTestId('scan-chip')).textContent).toBe('⚙ 1 scan, no resource')
+    fireEvent.click(await screen.findByLabelText(/2099-03-02: 2 activities/))
+    expect(await screen.findByRole('heading', { name: 'Scans without a resource (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Loan Portal v2.0/ })).toHaveAttribute('href', '/admin/bookings?booking=x1')
+    expect(screen.getByRole('heading', { name: 'Activities' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Free (1)' })).toBeInTheDocument()
+  })
+
+  it('has no scans section on days without scans', async () => {
+    render(<MemoryRouter><TeamCalendar /></MemoryRouter>)
+    fireEvent.click(await screen.findByLabelText(/2099-03-06/))
+    await screen.findByText(/Non-working day – nobody is scheduled/)
+    expect(screen.queryByRole('heading', { name: /Scans without a resource/ })).toBeNull()
+  })
+
+  it('the Engineer filter has an XBOW option that asks only for scans and hides the engineer sections', async () => {
+    render(<MemoryRouter><TeamCalendar /></MemoryRouter>)
+    await screen.findByTestId('scan-chip')
+    fireEvent.change(screen.getByLabelText('Engineer'), { target: { value: 'scans' } })
+    await waitFor(() => expect(api.get).toHaveBeenLastCalledWith(expect.stringContaining('resource_id=scans')))
+    expect(await screen.findByText('Scan days 1')).toBeInTheDocument()
+    expect(screen.queryByText('Activity days 2')).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Layout' })).toBeNull()
+    fireEvent.click(await screen.findByLabelText(/2099-03-02: 1 scans without a resource/))
+    expect(await screen.findByRole('heading', { name: 'Scans without a resource (1)' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Activities' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /^Free/ })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'On leave' })).toBeNull()
+  })
+})

@@ -99,3 +99,43 @@ def test_week_parameter_returns_just_that_week(admin, data):
     assert admin.get("/api/admin/team-calendar?month=2027-03").json()["week"] is None
     assert admin.get("/api/admin/team-calendar?week=1999-01-01").status_code == 422
     assert admin.get("/api/admin/team-calendar?week=nope").status_code == 422
+
+
+def _scan_booking(admin, data, **kw):
+    act = admin.post("/api/admin/activity-types", json={"name": "XBOW Automated Scan", "requires_resource": False}).json()
+    p = {"application_name": "Loan Portal", "application_version": "2.0", "activity_type_id": act["id"], "pci_dss_scope": False,
+         "start_date": MON.isoformat(), "poc_name": "Jane POC", "poc_email": "jane.poc@example.com"}
+    p.update(kw)
+    r = admin.post("/api/admin/bookings", json=p)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_scans_without_a_resource_are_listed_apart_and_can_be_filtered(admin, data):
+    eng = admin.post("/api/admin/bookings", json=booking_payload(data, 0, start=MON, duration_days=2)).json()
+    scan = _scan_booking(admin, data)
+    cal = admin.get("/api/admin/team-calendar?month=2027-03").json()
+    d = _days(cal)[scan["start_date"]]
+    assert [s["booking_id"] for s in d["scans"]] == [scan["id"]]
+    s = d["scans"][0]
+    assert s["application_name"] == "Loan Portal" and s["activity_name"] and s["status"] in ("approved", "pending_approval")
+    assert {e["booking_id"] for e in d["entries"]} == {eng["id"]}                  # kept apart from engineer activities
+    assert len(d["free"]) == 2                                                    # a scan blocks nobody
+    assert cal["summary"]["scan_days"] >= 1 and cal["summary"]["booked_days"] == 2
+    wk = _days(cal)
+    assert all(not wk[x]["scans"] for x in wk if wk[x]["weekend"] or wk[x]["holiday"])
+    # only the scans
+    only = admin.get("/api/admin/team-calendar?month=2027-03&resource_id=scans").json()
+    od = _days(only)[scan["start_date"]]
+    assert [x["booking_id"] for x in od["scans"]] == [scan["id"]] and od["entries"] == [] and od["leaves"] == [] and od["free"] == []
+    # one engineer: no scans
+    one = admin.get(f"/api/admin/team-calendar?month=2027-03&resource_id={data['resources'][0].id}").json()
+    assert all(not x["scans"] for x in one["days"])
+    assert admin.get("/api/admin/team-calendar?resource_id=nonsense").status_code == 422
+
+
+def test_cancelled_scan_is_not_shown(admin, data):
+    scan = _scan_booking(admin, data)
+    assert admin.post(f"/api/admin/bookings/{scan['id']}/cancel", json={"reason": "no longer needed"}).status_code == 200
+    cal = admin.get("/api/admin/team-calendar?month=2027-03").json()
+    assert all(not d["scans"] for d in cal["days"])
