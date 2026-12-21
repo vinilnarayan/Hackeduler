@@ -44,14 +44,29 @@ def week_bounds(week: date) -> tuple[date, date, date, date]:
 
 @router.get("/team-calendar")
 def team_calendar(month: str | None = Query(None, description="YYYY-MM; default: the current month"),
-                  resource_id: uuid.UUID | None = Query(None, description="Show one resource only"),
+                  resource_id: str | None = Query(None, description="Show one resource only, or `scans` for just the bookings that need no resource"),
                   week: date | None = Query(None, description="Any date: return just the Monday-first week containing it (instead of a month)"),
                   db: Session = Depends(get_db)):
     return build_team_calendar(db, month, resource_id, week)
 
 
-def build_team_calendar(db: Session, month: str | None, resource_id: uuid.UUID | None, week: date | None) -> dict:
+SCANS = "scans"     # pseudo resource filter: only the bookings whose activity needs no engineer (XBOW etc.)
+
+
+def _parse_resource(value) -> tuple[uuid.UUID | None, bool]:
+    if value is None or value == "":
+        return None, False
+    if value == SCANS:
+        return None, True
+    try:
+        return (value if isinstance(value, uuid.UUID) else uuid.UUID(str(value))), False
+    except ValueError:
+        raise bad_request("resource_id must be a resource id or 'scans'.")
+
+
+def build_team_calendar(db: Session, month: str | None, resource_id, week: date | None) -> dict:
     """Shared by the admin Team Calendar and the read-only copy that team leads get."""
+    resource_id, scans_only = _parse_resource(resource_id)
     first, last, grid_start, grid_end = week_bounds(week) if week is not None else month_bounds(month)
     resources = db.scalars(select(SecurityResource).where(SecurityResource.deleted_at.is_(None))
                            .order_by(SecurityResource.sequence_no)).all()
@@ -69,6 +84,16 @@ def build_team_calendar(db: Session, month: str | None, resource_id: uuid.UUID |
     if resource_id is not None:
         lock_q = lock_q.where(BookingResourceLock.resource_id == resource_id)
         leave_q = leave_q.where(ResourceLeave.resource_id == resource_id)
+    if scans_only:
+        lock_q = lock_q.where(False)
+        leave_q = leave_q.where(False)
+
+    # Bookings whose activity needs no engineer (XBOW ...) hold no resource days: shown on each working day of their dates.
+    scan_bookings = [] if resource_id is not None else db.scalars(
+        select(Booking).where(Booking.requires_resource.is_(False), Booking.start_date.is_not(None), Booking.end_date.is_not(None),
+                              Booking.status.in_(("pending_approval", "approved", "completed")),
+                              Booking.start_date <= grid_end, Booking.end_date >= grid_start)
+        .order_by(Booking.start_date, Booking.application_name)).unique().all()
 
     entries: dict[date, list[dict]] = {}
     for d, rid, lock_status, b in db.execute(lock_q.order_by(BookingResourceLock.work_date)).unique().all():
@@ -90,25 +115,31 @@ def build_team_calendar(db: Session, month: str | None, resource_id: uuid.UUID |
             leaves_by_day.setdefault(d, []).append({"leave_id": str(lv.id), "resource_id": str(r.id), "resource_name": r.display_name,
                                                     "engineer_name": r.engineer_name, "leave_type": lv.leave_type})
 
-    days, counts = [], {"working_days": 0, "booked_days": 0, "leave_days": 0, "holidays": 0}
+    days, counts = [], {"working_days": 0, "booked_days": 0, "leave_days": 0, "holidays": 0, "scan_days": 0}
     d = grid_start
     while d <= grid_end:
         hol, working = holidays.get(d), d.weekday() in weekdays
         day_entries = sorted(entries.get(d, []), key=lambda e: (e["resource_name"], e["application_name"]))
         day_leaves = sorted(leaves_by_day.get(d, []), key=lambda e: e["resource_name"])
+        day_scans = [] if (not working or hol) else [
+            {"booking_id": str(b.id), "application_name": b.application_name, "application_version": b.application_version,
+             "activity_name": b.activity_name_snapshot, "status": b.status,
+             "start_date": b.start_date.isoformat(), "end_date": b.end_date.isoformat()}
+            for b in scan_bookings if b.start_date <= d <= b.end_date]
         if first <= d <= last:
+            counts["scan_days"] += len(day_scans)
             counts["working_days"] += 1 if working and not hol else 0
             counts["holidays"] += 1 if hol else 0
             counts["booked_days"] += len(day_entries)
             counts["leave_days"] += len(day_leaves) if working and not hol else 0
         # Free = a working day on which the resource is active and has no booking (confirmed or on hold) and no leave.
         taken = {e["resource_id"] for e in day_entries} | {lv["resource_id"] for lv in day_leaves}
-        free = [] if (not working or hol) else [
+        free = [] if (not working or hol or scans_only) else [
             {"resource_id": str(r.id), "resource_name": r.display_name, "engineer_name": r.engineer_name}
             for r in resources
             if (resource_id is None or r.id == resource_id) and str(r.id) not in taken and not r.inactive_on(d)]
         days.append({"date": d.isoformat(), "in_month": first <= d <= last, "weekend": not working, "holiday": hol,
-                     "entries": day_entries, "leaves": day_leaves, "free": free})
+                     "entries": day_entries, "leaves": day_leaves, "free": free, "scans": day_scans})
         d += timedelta(days=1)
     return {"month": first.strftime("%Y-%m"), "week": first.isoformat() if week is not None else None, "today": date.today().isoformat(), "days": days, "summary": counts,
             "resources": [{"id": str(r.id), "display_name": r.display_name, "engineer_name": r.engineer_name,

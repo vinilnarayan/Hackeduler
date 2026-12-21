@@ -196,7 +196,7 @@ def set_report(booking_id: uuid.UUID, body: ReportIn, db: Session = Depends(get_
 # ------------------------------------------------------------------ month calendar
 @router.get("/team-calendar")
 def lead_team_calendar(month: str | None = Query(None, description="YYYY-MM; default: the current month"),
-                       resource_id: uuid.UUID | None = Query(None, description="Show one resource only"),
+                       resource_id: str | None = Query(None, description="Show one resource only, or `scans` for the bookings that need no resource"),
                        week: date | None = Query(None, description="Any date: just the Monday-first week containing it"),
                        db: Session = Depends(get_db), _: User = Depends(require_lead)):
     """The admin Team Calendar (every resource, read-only) for resource users who are team leads."""

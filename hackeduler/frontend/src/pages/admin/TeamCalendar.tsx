@@ -11,12 +11,15 @@ import { useAsync } from '../../lib/useAsync'
 interface Entry { booking_id: string; resource_id: string; resource_name: string; engineer_name: string; application_name: string; application_version: string; activity_name: string; status: string; tentative: boolean; start_date: string | null; end_date: string | null }
 interface LeaveE { leave_id: string; resource_id: string; resource_name: string; engineer_name: string; leave_type: string | null }
 interface FreeE { resource_id: string; resource_name: string; engineer_name: string }
-interface Day { date: string; in_month: boolean; weekend: boolean; holiday: string | null; entries: Entry[]; leaves: LeaveE[]; free: FreeE[] }
+interface ScanE { booking_id: string; application_name: string; application_version: string; activity_name: string; status: string; start_date: string | null; end_date: string | null }
+interface Day { date: string; in_month: boolean; weekend: boolean; holiday: string | null; entries: Entry[]; leaves: LeaveE[]; free: FreeE[]; scans?: ScanE[] }
 interface Res { id: string; display_name: string; engineer_name: string; is_active: boolean }
-interface Cal { month: string; week?: string | null; today: string; days: Day[]; resources: Res[]; summary: { working_days: number; booked_days: number; leave_days: number; holidays: number } }
+interface Cal { month: string; week?: string | null; today: string; days: Day[]; resources: Res[]; summary: { working_days: number; booked_days: number; leave_days: number; holidays: number; scan_days?: number } }
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const MAX_SHOWN = 4
+const SCANS = 'scans'     // Engineer filter value: only the bookings whose activity needs no engineer (XBOW ...)
+const scansOf = (d: Day) => d.scans ?? []
 const monthLabel = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const statusLabel = (s: string) => s.replace(/_/g, ' ')
 /** The engineer's name is what people recognise; the resource name is only a fallback. */
@@ -35,6 +38,8 @@ export default function TeamCalendar({ mode = 'admin' }: { mode?: 'admin' | 'lea
   const [resource, setResource] = useState('')
   const [picked, setPicked] = useState<string | null>(null)
   const isWeek = view === 'week'
+  const scansOnly = resource === SCANS
+  const layoutNow = scansOnly ? 'day' : layout
   const { data, error, loading, reload } = useAsync<Cal>(
     () => get(api + (isWeek || month || resource ? '?' + [isWeek ? `week=${anchor}` : month && `month=${month}`, resource && `resource_id=${resource}`].filter(Boolean).join('&') : '')), [isWeek, month, anchor, resource])
   if (error) return <ErrorState message={error} onRetry={reload} />
@@ -52,7 +57,16 @@ export default function TeamCalendar({ mode = 'admin' }: { mode?: 'admin' | 'lea
   const goToday = () => { setMonth(undefined); setAnchor(isoDay(new Date())) }
   const title = isWeek ? weekTitle(stale ? [] : data?.days ?? []) : cur ? monthLabel(cur) : 'Calendar'
   const unit = isWeek ? 'week' : 'month'
-  const dayLabel = (d: Day) => `${d.date}: ${d.entries.length} activities, ${d.leaves.length} on leave${d.holiday ? `, ${d.holiday}` : ''}`
+  const scanTitle = (e: ScanE) => `${e.application_name} v${e.application_version} - ${e.activity_name} [${statusLabel(e.status)}] - no resource needed - Booking ID ${e.booking_id}`
+  const scanCls = 'rounded border border-dashed border-violet-500 bg-violet-100 px-1 py-0.5 font-semibold text-violet-900'
+  /** Scans that need no engineer: one box each when they are the only thing shown, otherwise a small count chip. */
+  const scanBlocks = (d: Day) => {
+    const sc = scansOf(d)
+    if (!sc.length) return null
+    if (scansOnly) return sc.map((e) => <span key={e.booking_id} title={scanTitle(e)} className={`${scanCls} truncate`}>{e.application_name}{e.application_version ? ` v${e.application_version}` : ''}</span>)
+    return <span data-testid="scan-chip" className={`${scanCls} truncate`} title={sc.map(scanTitle).join('\n')}>⚙ {sc.length} scan{sc.length > 1 ? 's' : ''}, no resource</span>
+  }
+  const dayLabel = (d: Day) => `${d.date}: ${scansOnly ? `${scansOf(d).length} scans without a resource` : `${d.entries.length} activities, ${scansOf(d).length} scans without a resource, ${d.leaves.length} on leave`}${d.holiday ? `, ${d.holiday}` : ''}`
   const dayClass = (d: Day) => d.holiday ? 'bg-amber-50 ring-amber-300' : d.weekend ? 'bg-slate-100 ring-slate-200' : 'bg-surface ring-slate-200'
   const open = (date: string) => ({ onClick: () => setPicked(date), onKeyDown: (e: React.KeyboardEvent) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setPicked(date) } } })
   const entryTitle = (e: Entry) => `${who(e)} (${e.resource_name}) - ${e.application_name} v${e.application_version} - ${e.activity_name} [${statusLabel(e.status)}] - Booking ID ${e.booking_id}`
@@ -71,23 +85,25 @@ export default function TeamCalendar({ mode = 'admin' }: { mode?: 'admin' | 'lea
             <button aria-pressed={!isWeek} className={seg(!isWeek)} onClick={() => { if (isWeek) { setView('month'); setMonth(data?.days[0]?.date.slice(0, 7)) } }}>Month</button>
             <button aria-pressed={isWeek} className={seg(isWeek)} onClick={() => { if (!isWeek) { setView('week'); setAnchor(month && month !== isoDay(new Date()).slice(0, 7) ? `${month}-01` : isoDay(new Date())) } }}>Week</button>
           </div>
-          <div className="flex rounded-md border border-slate-300 bg-surface p-0.5" role="group" aria-label="Layout">
+          {!scansOnly && <div className="flex rounded-md border border-slate-300 bg-surface p-0.5" role="group" aria-label="Layout">
             <button aria-pressed={layout === 'day'} className={seg(layout === 'day')} onClick={() => setLayout('day')}>By day</button>
             <button aria-pressed={layout === 'resource'} className={seg(layout === 'resource')} onClick={() => setLayout('resource')}>By engineer</button>
-          </div>
+          </div>}
           <label className="ml-auto flex items-center gap-2 text-sm"><span>Engineer</span>
             <select className="input w-52" aria-label="Engineer" value={resource} onChange={(e) => setResource(e.target.value)}>
               <option value="">All engineers</option>
               {data?.resources.map((r) => <option key={r.id} value={r.id}>{r.engineer_name || r.display_name}</option>)}
+              <option value={SCANS}>⚙ XBOW scans (no resource)</option>
             </select>
           </label>
         </div>
         {s && !stale && <div className="mb-3 flex flex-wrap gap-1.5 text-xs">
-          <span className="rounded-full bg-blue-100 px-2 py-0.5 font-medium text-blue-900">Activity days {s.booked_days}</span>
-          <span className="rounded-full bg-sky-100 px-2 py-0.5 font-medium text-sky-900">Leave days {s.leave_days}</span>
+          {scansOnly ? <span className="rounded-full bg-violet-100 px-2 py-0.5 font-medium text-violet-900">Scan days {s.scan_days ?? 0}</span> : <>
+            <span className="rounded-full bg-blue-100 px-2 py-0.5 font-medium text-blue-900">Activity days {s.booked_days}</span>
+            <span className="rounded-full bg-sky-100 px-2 py-0.5 font-medium text-sky-900">Leave days {s.leave_days}</span></>}
           <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900">Holidays {s.holidays}</span>
         </div>}
-        {(loading && !data) || stale ? <Spinner /> : data && !isWeek && layout === 'day' && (
+        {(loading && !data) || stale ? <Spinner /> : data && !isWeek && layoutNow === 'day' && (
           <div className="overflow-x-auto">
             <div role="grid" aria-label={monthLabel(data.month)} className="grid min-w-[860px] grid-cols-7 gap-1">
               {WEEKDAYS.map((w) => <div key={w} role="columnheader" className="px-1 pb-1 text-center text-xs font-medium text-slate-500">{w}</div>)}
@@ -108,16 +124,17 @@ export default function TeamCalendar({ mode = 'admin' }: { mode?: 'admin' | 'lea
                     ))}
                     {more > 0 && <span className="font-medium text-slate-600">+{more} more</span>}
                     {d.leaves.map((l) => leaveBox(l, d.date))}
+                    {scanBlocks(d)}
                   </div>
                 )
               })}
             </div>
           </div>
         )}
-        {data && !stale && !isWeek && layout === 'resource' && (
+        {data && !stale && !isWeek && layoutNow === 'resource' && (
           <MonthByEngineer data={data} resourceId={resource} colours={bookingColours} entryTitle={entryTitle} onPick={setPicked} />
         )}
-        {data && !stale && isWeek && layout === 'day' && (
+        {data && !stale && isWeek && layoutNow === 'day' && (
           <div className="overflow-x-auto">
             <div role="grid" aria-label={weekTitle(data.days)} className="grid min-w-[860px] grid-cols-7 gap-1">
               {data.days.map((d) => {
@@ -134,14 +151,15 @@ export default function TeamCalendar({ mode = 'admin' }: { mode?: 'admin' | 'lea
                       </div>
                     ))}
                     {d.leaves.map((l) => <div key={l.leave_id + d.date} className="rounded bg-sky-200 px-2 py-1.5 font-medium text-sky-900"><b>{initials(l.engineer_name, l.resource_name.replace(/^Resource /, 'R'))}</b> {who(l)} on leave</div>)}
-                    {!d.entries.length && !d.leaves.length && !d.holiday && !d.weekend && <span className="text-[11px] text-slate-400 italic">Nothing booked</span>}
+                    {scanBlocks(d)}
+                    {!d.entries.length && !d.leaves.length && !scansOf(d).length && !d.holiday && !d.weekend && <span className="text-[11px] text-slate-400 italic">Nothing booked</span>}
                   </div>
                 )
               })}
             </div>
           </div>
         )}
-        {data && !stale && isWeek && layout === 'resource' && (
+        {data && !stale && isWeek && layoutNow === 'resource' && (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] table-fixed border-separate border-spacing-1" aria-label={weekTitle(data.days)}>
               <thead><tr><th className="w-40" />{data.days.map((d) => <th key={d.date} className={`text-xs font-semibold ${d.date === data.today ? 'text-accent-700' : 'text-slate-500'}`}>{fmt(d.date, 'EEE d')}</th>)}</tr></thead>
@@ -181,7 +199,7 @@ export default function TeamCalendar({ mode = 'admin' }: { mode?: 'admin' | 'lea
         {day && <div className="space-y-4 text-sm">
           {day.holiday && <p className="rounded bg-amber-50 px-3 py-2 text-amber-900">Holiday: {day.holiday}</p>}
           {day.weekend && !day.holiday && <p className="text-slate-500">Non-working day.</p>}
-          <section aria-label="Activities">
+          {!scansOnly && <section aria-label="Activities">
             <h3 className="mb-1 font-semibold">Activities</h3>
             {day.entries.length === 0 ? <p className="text-slate-500">No activity on this day.</p> : (
               <ul className="divide-y divide-slate-100 rounded border border-slate-200">
@@ -200,8 +218,31 @@ export default function TeamCalendar({ mode = 'admin' }: { mode?: 'admin' | 'lea
                 ))}
               </ul>
             )}
-          </section>
-          <section aria-label="Free">
+          </section>}
+          {(scansOnly || scansOf(day).length > 0) && (
+            <section aria-label="Scans without a resource" className="rounded-lg border-2 border-violet-300 bg-violet-50 px-3 pb-3 pt-1">
+              <h3 className="mb-1 mt-2 font-semibold text-violet-900">Scans without a resource{scansOf(day).length > 0 ? ` (${scansOf(day).length})` : ''}</h3>
+              {scansOf(day).length === 0 ? <p className="text-slate-500">No scans on this day.</p> : (
+                <ul className="divide-y divide-slate-100 rounded border border-slate-200 bg-white">
+                  {scansOf(day).map((e) => (
+                    <li key={e.booking_id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+                      <span className="rounded border border-violet-300 bg-violet-100 px-1.5 py-0.5 text-xs font-semibold text-violet-900">No resource</span>
+                      {mode === 'lead' ? <span className="font-medium">{e.application_name} v{e.application_version}</span> : (
+                        <Link to={`/admin/bookings?booking=${encodeURIComponent(e.booking_id)}`} title="Open booking details"
+                          className="inline-flex items-center gap-1 font-medium text-accent-700 hover:underline focus-visible:underline">
+                          {e.application_name} v{e.application_version}<ExternalLink size={12} aria-hidden="true" /></Link>)}
+                      <span>{e.activity_name}</span>
+                      <span className="font-mono text-[11px] break-all text-slate-500" title="Booking ID">{e.booking_id}</span>
+                      <span className="text-xs text-slate-500">{fmt(e.start_date)} – {fmt(e.end_date)}</span>
+                      <Pill>{statusLabel(e.status)}</Pill>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-1.5 text-xs text-slate-500">No engineer is blocked by these, so they never reduce the Free list.</p>
+            </section>
+          )}
+          {!scansOnly && <section aria-label="Free">
             <h3 className="mb-1 font-semibold">Free{day.free.length > 0 ? ` (${day.free.length})` : ''}</h3>
             {day.weekend || day.holiday ? <p className="text-slate-500">Non-working day – nobody is scheduled.</p>
               : day.free.length === 0 ? <p className="text-slate-500">Nobody is free on this day.</p> : (
@@ -209,15 +250,15 @@ export default function TeamCalendar({ mode = 'admin' }: { mode?: 'admin' | 'lea
                   {day.free.map((f) => <li key={f.resource_id} className="flex flex-wrap items-center gap-x-3 px-3 py-2"><span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-300">{who(f)}</span><span className="text-emerald-700">Free</span></li>)}
                 </ul>
               )}
-          </section>
-          <section aria-label="Leave">
+          </section>}
+          {!scansOnly && <section aria-label="Leave">
             <h3 className="mb-1 font-semibold">On leave</h3>
             {day.leaves.length === 0 ? <p className="text-slate-500">Nobody is on leave.</p> : (
               <ul className="divide-y divide-slate-100 rounded border border-slate-200">
                 {day.leaves.map((l) => <li key={l.leave_id} className="flex flex-wrap items-center gap-x-3 px-3 py-2"><span className="font-medium">{who(l)}</span><span>{l.leave_type ?? 'Leave'}</span></li>)}
               </ul>
             )}
-          </section>
+          </section>}
         </div>}
       </Modal>
     </div>
