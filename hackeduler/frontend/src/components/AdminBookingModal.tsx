@@ -69,7 +69,7 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
 
   const tabs = [['overview', 'Overview'], ['edit', 'Modify / Reassign'], ['audit', `Audit (${data.audit.length})`], ['conflicts', `Conflicts (${data.conflicts.length})`], ['emails', `Emails (${data.emails.length})`]] as const
   return (
-    <Modal open onClose={onClose} size="xl" title={<span className="flex flex-wrap items-center gap-2">{b.application_name} <StatusBadge status={b.status} />{b.is_force_allocated && <Pill className="bg-red-100 text-red-800">Force allocated</Pill>}{b.needs_review && <Pill className="bg-amber-100 text-amber-800"><AlertTriangle className="h-3 w-3" />Needs review</Pill>}</span>}
+    <Modal open onClose={onClose} size="xl" title={<span className="flex flex-wrap items-center gap-2">{b.application_name} <StatusBadge status={b.status} concluded={!!b.concluded_at} />{b.is_force_allocated && <Pill className="bg-red-100 text-red-800">Force allocated</Pill>}{b.needs_review && <Pill className="bg-amber-100 text-amber-800"><AlertTriangle className="h-3 w-3" />Needs review</Pill>}</span>}
       footer={<>
         {deleted && <button className="btn-primary" onClick={() => setDlg('restore')}><RotateCcw className="h-4 w-4" />Restore booking</button>}
         {!deleted && b.status === 'pending_approval' && <><button className="btn-success" onClick={() => setDlg('approve')}><Check className="h-4 w-4" />Approve</button><button className="btn-danger" onClick={() => setDlg('reject')}><X className="h-4 w-4" />Reject</button></>}
@@ -86,6 +86,11 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
       </div>
       {tab === 'overview' && (
         <div className="space-y-4">
+          {b.concluded_at && b.status === 'approved' && (
+            <div className="rounded-md border border-orange-300 bg-orange-50 p-3 text-sm text-orange-900" data-testid="concluded-note">
+              <b>Concluded by the engineer, not completed</b> ({fmtDateTime(b.concluded_at)}). <span className="block">{b.concluded_note}</span>
+              <span className="block text-xs">Use “Mark completed” once the work is fully done.</span>
+            </div>)}
           {b.utilization && b.utilization.length > 0 && (
             <section aria-label="Days planned and utilised" className="rounded-md border border-slate-200 p-3 text-sm">
               <h3 className="mb-1 font-semibold">Days planned and utilised</h3>

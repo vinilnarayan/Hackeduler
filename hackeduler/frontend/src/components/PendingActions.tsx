@@ -10,7 +10,7 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { Modal, Spinner } from './ui'
 
 type Item = {
-  kind: 'complete' | 'report'; booking_id: string; application_name: string; application_version: string
+  kind: 'complete' | 'report'; concluded?: boolean; concluded_note?: string | null; booking_id: string; application_name: string; application_version: string
   activity_name: string | null; start_date: string | null; end_date: string | null; days_since_end: number | null; status: BookingStatus
 }
 type Engineer = { resource_id: string; code: string; name: string; items: Item[] }
@@ -73,7 +73,7 @@ export function PendingActions({ mine = false }: { mine?: boolean } = {}) {
                 <ul className="space-y-1.5">
                   {e.items.map((i) => (
                     <li key={i.kind + i.booking_id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-slate-200 px-3 py-2 ${STATUS_ROW[i.status]}`}>
-                      <span className="rounded bg-white/70 px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-slate-300 dark:bg-slate-800/60">{i.kind === 'complete' ? 'Mark complete' : 'Share report'}</span>
+                      <span className="rounded bg-white/70 px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-slate-300 dark:bg-slate-800/60">{i.kind === 'complete' ? (i.concluded ? 'Concluded – mark complete' : 'Mark complete') : 'Share report'}</span>
                       <span className="min-w-0 flex-1">
                         <b>{i.application_name}</b> <span className="text-slate-600">v{i.application_version}</span>{i.activity_name ? ` · ${i.activity_name}` : ''}
                         <span className="block text-xs text-slate-600">{fmt(i.start_date)} – {fmt(i.end_date)} · {days(i.days_since_end, i.kind)} · <span className="font-mono">{i.booking_id.slice(0, 8)}</span></span>

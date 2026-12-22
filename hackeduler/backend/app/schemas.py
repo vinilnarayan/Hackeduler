@@ -474,6 +474,8 @@ class BookingRequesterOut(BaseModel):
     report_comments: str | None = None
     report_url: str | None = None
     report_shared_at: datetime | None = None
+    concluded_at: datetime | None = None       # engineer finished their part but the booking is not completed yet
+    concluded_note: str | None = None
     pending_change_request: dict | None = None
 
 
@@ -546,6 +548,7 @@ def booking_requester_out(b, pending_cr=None, viewer_id=None, viewer_email=None,
         rejection_reason=b.rejection_reason, cancellation_reason=b.cancellation_reason,
         pending_change_request=pending_cr, report_shared=b.report_shared, report_type=b.report_type,
         report_comments=b.report_comments, report_url=b.report_url, report_shared_at=b.report_shared_at,
+        concluded_at=b.concluded_at, concluded_note=b.concluded_note,
     )
 
 

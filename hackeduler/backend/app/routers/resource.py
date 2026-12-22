@@ -108,7 +108,7 @@ def list_bookings(status: str | None = None, report: str | None = Query(None, pa
             conds.append(func.lower(func.cast(Booking.id, String)).like(idq + "%"))
         stmt = stmt.where(or_(*conds))
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
-    rows = db.scalars(stmt.order_by(Booking.start_date.desc()).limit(limit).offset(offset)).unique().all()
+    rows = db.scalars(stmt.order_by(Booking.start_date.asc()).limit(limit).offset(offset)).unique().all()
     return {"total": total, "items": [_out(b) for b in rows]}
 
 
@@ -134,6 +134,14 @@ def pending_completion(db: Session = Depends(get_db), user: User = Depends(requi
     rows = booking_service.pending_completion(db, user.resource_id)
     today = settings_service.org_today(db)
     return {"count": len(rows), "items": [{**_out(b), "days_ago": (today - b.end_date).days} for b in rows]}
+
+
+@router.post("/bookings/{booking_id}/conclude")
+def conclude(booking_id: uuid.UUID, body: CompleteIn, db: Session = Depends(get_db), user: User = Depends(require_resource)):
+    """The assigned engineer marks their own approved booking "concluded but not completed" (comment required)."""
+    b = booking_service.conclude(db, user, booking_id, body.note)
+    commit(db)
+    return {"id": str(b.id), "status": b.status, "concluded_at": b.concluded_at, "concluded_note": b.concluded_note}
 
 
 @router.get("/pending-actions")

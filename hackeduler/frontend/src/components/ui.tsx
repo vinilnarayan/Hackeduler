@@ -4,7 +4,10 @@ import { AlertTriangle, Check, Inbox, Loader2, X } from 'lucide-react'
 import type { BookingStatus, ReportEntry } from '../api/types'
 import { STATUS_BADGE, STATUS_LABELS } from '../lib/status'
 
-export function StatusBadge({ status }: { status: BookingStatus }) {
+export function StatusBadge({ status, concluded }: { status: BookingStatus; concluded?: boolean }) {
+  if (concluded && status === 'approved') {       // approved, but the engineer has concluded their part (not completed yet)
+    return <span className="inline-flex items-center rounded-full bg-orange-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-orange-800 ring-1 ring-inset ring-orange-500/40">Concluded – not completed</span>
+  }
   return (
     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset ${STATUS_BADGE[status]}`}>
       {STATUS_LABELS[status]}

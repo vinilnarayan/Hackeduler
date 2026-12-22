@@ -327,6 +327,11 @@ class Booking(Base):
     pending_dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     pending_dismissed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     pending_dismissed_reason: Mapped[str | None] = mapped_column(Text)
+    # "Concluded but not completed": the engineer has finished their part but the booking is not complete yet. The status stays
+    # APPROVED (calendar, availability and utilisation are unchanged); this only marks it, with the engineer's mandatory comment.
+    concluded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    concluded_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
+    concluded_note: Mapped[str | None] = mapped_column(Text)
     pending_dismissed_by_user: Mapped["User | None"] = relationship(foreign_keys=[pending_dismissed_by], lazy="select")
     utilization: Mapped[list["BookingUtilization"]] = relationship(lazy="selectin", viewonly=True)
     version: Mapped[int] = mapped_column(Integer, default=1)

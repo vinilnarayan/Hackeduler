@@ -1039,7 +1039,7 @@ def mark_completed(db: Session, actor: User, booking_id: uuid.UUID, note: str | 
             raise not_found("Booking")             # same answer whether it does not exist or belongs to someone else
     if b.status != BookingStatus.APPROVED:
         raise conflict("Only approved bookings can be marked completed.", "invalid_state")
-    if not actor.is_admin and b.end_date is not None and b.end_date >= settings_service.org_today(db):
+    if not actor.is_admin and b.concluded_at is None and b.end_date is not None and b.end_date >= settings_service.org_today(db):
         # An engineer closing a booking BEFORE its planned end date must say why (kept in the history and audit).
         note = (note or "").strip()
         if len(note) < 3:
@@ -1051,6 +1051,31 @@ def mark_completed(db: Session, actor: User, booking_id: uuid.UUID, note: str | 
     utilization.record(db, b)
     audit.record(db, "booking.completed", actor, entity_type="booking", entity_id=b.id, booking_id=b.id,
                  previous=prev, new=audit.booking_snapshot(b), reason=note)
+    return b
+
+
+def conclude(db: Session, actor: User, booking_id: uuid.UUID, note: str | None) -> Booking:
+    """The engineer says they have finished their part but the booking is NOT complete yet ("concluded but not completed").
+    The status stays approved (calendar, availability and utilisation do not change); a comment is mandatory. The booking can
+    be marked completed later by the engineer or an administrator."""
+    b = lock_booking(db, booking_id)
+    if not actor.is_admin:
+        mine = actor.resource_id is not None and (b.resource_id == actor.resource_id
+                                                  or any(r.id == actor.resource_id for r in b.extra_resources))
+        if not actor.is_resource or not mine:
+            raise not_found("Booking")
+    if b.status != BookingStatus.APPROVED:
+        raise conflict("Only approved bookings can be marked concluded.", "invalid_state")
+    if b.concluded_at is not None:
+        raise conflict("This booking is already marked as concluded.", "already_concluded")
+    note = (note or "").strip()
+    if len(note) < 3:
+        raise bad_request("A comment is required: what is still pending and why it is not completed.", "conclusion_note_required")
+    prev = audit.booking_snapshot(b)
+    b.concluded_at, b.concluded_by, b.concluded_note = now_utc(), actor.id, note[:500]
+    db.flush()
+    audit.record(db, "booking.concluded", actor, entity_type="booking", entity_id=b.id, booking_id=b.id, previous=prev,
+                 new={**audit.booking_snapshot(b), "concluded_note": b.concluded_note}, reason=b.concluded_note)
     return b
 
 

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
 
@@ -23,6 +23,7 @@ describe('My bookings: engineer names', () => {
     expect(await screen.findByText('Arjun Menon')).toBeTruthy()
     expect(screen.getByText('Resource 02')).toBeTruthy()
     expect(screen.queryByText('Resource 01')).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: /Cancelled \/ Rejected \/ Expired/ }))
     expect(screen.getByText('Priya Nair').className).toContain('text-slate-400')
   })
 })

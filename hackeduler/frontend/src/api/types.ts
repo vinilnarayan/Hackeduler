@@ -168,6 +168,8 @@ export interface Booking {
   report_comments: string | null
   report_url: string | null
   report_shared_at: string | null
+  concluded_at?: string | null      // engineer finished their part, booking not completed yet
+  concluded_note?: string | null
   reports?: ReportEntry[]
 }
 

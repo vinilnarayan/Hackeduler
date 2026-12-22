@@ -80,7 +80,7 @@ export default function AdminBookings() {
                   <td className="td">{b.poc_name}<div className="text-xs text-slate-500">{b.poc_email}</div></td>
                   <td className="td text-xs">{b.requester_name}</td>
                   <td className="td text-xs whitespace-nowrap">{fmtDateTime(b.submitted_at)}</td>
-                  <td className="td">{b.deleted_at ? <span className="inline-flex rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700 no-underline">Deleted</span> : <StatusBadge status={b.status} />}<div className="mt-1 flex flex-wrap gap-1">
+                  <td className="td">{b.deleted_at ? <span className="inline-flex rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700 no-underline">Deleted</span> : <StatusBadge status={b.status} concluded={!!b.concluded_at} />}<div className="mt-1 flex flex-wrap gap-1">
                     {b.is_force_allocated && <Pill className="bg-red-100 text-red-800">Forced</Pill>}
                     {b.needs_review && <Pill className="bg-amber-100 text-amber-800"><AlertTriangle className="h-3 w-3" />Review</Pill>}
                     {b.pending_change_request && <Pill className="bg-violet-100 text-violet-800">Change req.</Pill>}
