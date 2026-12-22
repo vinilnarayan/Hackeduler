@@ -27,16 +27,26 @@ describe('Admin bookings: tabs, default sort, concluded', () => {
     expect(screen.getByRole('tab', { name: /Cancelled \/ Rejected \/ Expired\s*\(3\)/ })).toBeTruthy()
   })
 
-  it('the Cancelled / Rejected / Expired tab asks for that tab and offers only those statuses', async () => {
+  it('the tabs ask for their own tab; the Status filter lists every status and jumps to its tab', async () => {
     render(<MemoryRouter><AdminBookings /></MemoryRouter>)
     await screen.findByText('Concluded – not completed')
-    expect(Array.from((screen.getByLabelText('Status') as HTMLSelectElement).options).map((o) => o.value).sort()).toEqual(['', 'approved', 'pending_approval'])
+    const statusOpts = () => Array.from((screen.getByLabelText('Status') as HTMLSelectElement).options).map((o) => o.value).sort()
+    expect(statusOpts()).toEqual(['', 'approved', 'cancelled', 'completed', 'expired', 'pending_approval', 'rejected'])
     fireEvent.click(screen.getByRole('tab', { name: /Cancelled/ }))
     await vi.waitFor(() => expect(lastUrl()).toMatch(/tab=closed/))
-    expect(Array.from((screen.getByLabelText('Status') as HTMLSelectElement).options).map((o) => o.value).sort()).toEqual(['', 'cancelled', 'expired', 'rejected'])
     fireEvent.click(screen.getByRole('tab', { name: /^Completed/ }))
     await vi.waitFor(() => expect(lastUrl()).toMatch(/tab=completed/))
-    expect(screen.queryByLabelText('Status')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'cancelled' } })
+    await vi.waitFor(() => expect(lastUrl()).toMatch(/tab=closed/))
+    expect(lastUrl()).toMatch(/status=cancelled/)
+  })
+
+  it('shows the tabs after the search criteria and before the table', async () => {
+    render(<MemoryRouter><AdminBookings /></MemoryRouter>)
+    await screen.findByText('Concluded – not completed')
+    const pos = (n: Node, m: Node) => n.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING
+    expect(pos(screen.getByLabelText('Status'), screen.getByRole('tablist', { name: 'Booking tabs' }))).toBeTruthy()
+    expect(pos(screen.getByRole('tablist', { name: 'Booking tabs' }), screen.getByRole('table'))).toBeTruthy()
   })
 
   it('a link with ?status=completed opens the Completed tab', async () => {

@@ -53,12 +53,6 @@ export default function AdminBookings() {
           <a className="btn-secondary" href={'/api/admin/reports/bookings.xlsx' + qs({ status: f.status, start: f.start, end: f.end, resource_id: f.resource_id, product_id: f.product_id, pci: f.pci, scan: f.scan, ...reportQs })}><Download className="h-4 w-4" />Excel</a>
           <Link className="btn-primary" to="/admin/bookings/new"><CalendarPlus className="h-4 w-4" />Manual allocation</Link>
         </>} />
-      <div className="mb-3 flex rounded-md border border-slate-300 bg-surface p-0.5 w-fit max-w-full flex-wrap" role="tablist" aria-label="Booking tabs">
-        {TABS.map((t) => (
-          <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => { const n = new URLSearchParams(sp); n.set('tab', t.key); n.delete('status'); setPage(0); setSp(n, { replace: true }) }}
-            className={`rounded px-3 py-1 text-sm ${tab === t.key ? 'bg-accent text-accent-on' : 'text-slate-600 hover:bg-slate-100'}`}>{t.label}{data?.tab_counts ? <span className="ml-1 text-xs opacity-80">({data.tab_counts[t.key]})</span> : null}</button>
-        ))}
-      </div>
       <div className="mb-3 flex flex-wrap gap-2 text-sm" aria-live="polite" data-testid="booking-counts">
         <span className="card px-3 py-1.5"><b className="tabular-nums">{data?.summary?.total ?? data?.total ?? '…'}</b> {(data?.summary?.total ?? data?.total) === 1 ? 'booking' : 'bookings'}</span>
         <span className="card px-3 py-1.5">PCI <b className="tabular-nums">{data?.summary?.pci ?? '…'}</b> · Non-PCI <b className="tabular-nums">{data?.summary?.non_pci ?? '…'}</b></span>
@@ -67,7 +61,7 @@ export default function AdminBookings() {
       <div className="card mb-3 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-5">
         <label className="relative sm:col-span-2"><span className="sr-only">Search</span><Search className="absolute top-2 left-2 h-4 w-4 text-slate-400" /><input className="input pl-8" placeholder="Booking ID, application, version, POC…" value={f.q} onChange={(e) => set('q', e.target.value)} /></label>
         <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={showDeleted} onChange={(e) => { const n = new URLSearchParams(sp); e.target.checked ? n.set('deleted', '1') : n.delete('deleted'); setPage(0); setSp(n, { replace: true }) }} />Show deleted bookings</label>
-        {TABS.find((t) => t.key === tab)!.statuses.length > 0 && <select className="input" aria-label="Status" value={f.status} onChange={(e) => set('status', e.target.value)}><option value="">All statuses</option>{Object.entries(STATUS_LABELS).filter(([k]) => TABS.find((t) => t.key === tab)!.statuses.includes(k)).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
+        <select className="input" aria-label="Status" value={f.status} onChange={(e) => { const n = new URLSearchParams(sp); const v = e.target.value; if (v) { n.set('status', v); n.set('tab', tabOfStatus(v)) } else n.delete('status'); setPage(0); setSp(n, { replace: true }) }}><option value="">All statuses</option>{Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select className="input" aria-label="Resource" value={f.resource_id} onChange={(e) => set('resource_id', e.target.value)}><option value="">All resources</option>{resources.data?.map((r) => <option key={r.id} value={r.id}>{r.display_name} – {r.engineer_name}</option>)}</select>
         <select className="input" aria-label="Product" value={f.product_id} onChange={(e) => set('product_id', e.target.value)}><option value="">All products</option>{products.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <select className="input" aria-label="Activity type" value={f.activity_type_id} onChange={(e) => set('activity_type_id', e.target.value)}><option value="">All activities</option>{acts.data?.map((a) => <option key={a.id} value={a.id}>{a.name}{a.base_duration_days ? ` (${a.base_duration_days}d)` : ''}</option>)}</select>
@@ -78,7 +72,13 @@ export default function AdminBookings() {
         <select className="input" aria-label="Report" value={f.report} onChange={(e) => set('report', e.target.value)}><option value="">Any report state</option><option value="shared">Report shared</option><option value="not_shared">Report not shared</option><option value="V1">Shared – Not Met Report</option><option value="Met">Shared – Met Report</option></select>
         <select className="input" aria-label="Scan suitability" value={f.scan} onChange={(e) => set('scan', e.target.value)}><option value="">Any scan state</option><option value="yes">Suitable to scan</option><option value="no">Not suitable</option><option value="none">Not decided yet</option></select>
       </div>
-      <div className="card overflow-x-auto">
+      <div className="mb-0 flex flex-wrap border-b-2 border-slate-200" role="tablist" aria-label="Booking tabs">
+        {TABS.map((t) => (
+          <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => { const n = new URLSearchParams(sp); n.set('tab', t.key); n.delete('status'); setPage(0); setSp(n, { replace: true }) }}
+            className={`-mb-0.5 rounded-t-md border-b-[3px] px-4 py-2 text-sm ${tab === t.key ? 'border-accent bg-surface font-semibold text-accent-700' : 'border-transparent text-slate-600 hover:bg-slate-100'}`}>{t.label}{data?.tab_counts ? <span className="ml-1 text-xs opacity-80">({data.tab_counts[t.key]})</span> : null}</button>
+        ))}
+      </div>
+      <div className="card overflow-x-auto rounded-t-none">
         {error ? <ErrorState message={error} onRetry={reload} /> : loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="No bookings match the filters" /> : (
           <table className="min-w-full divide-y divide-slate-200">
             <thead className="bg-slate-50"><tr><SortTh label="Booking" k="id" sort={sort} onToggle={toggleSort} /><SortTh label="Application" k="application" sort={sort} onToggle={toggleSort} /><SortTh label="Version" k="version" sort={sort} onToggle={toggleSort} /><SortTh label="Product" k="product" sort={sort} onToggle={toggleSort} /><SortTh label="Activity" k="activity" sort={sort} onToggle={toggleSort} /><SortTh label="PCI" k="pci" sort={sort} onToggle={toggleSort} /><SortTh label="Resource / Engineer" k="resource" sort={sort} onToggle={toggleSort} /><SortTh label="Dates" k="dates" sort={sort} onToggle={toggleSort} /><th className="th">DAYS</th><SortTh label="POC" k="poc" sort={sort} onToggle={toggleSort} /><SortTh label="Requester" k="requester" sort={sort} onToggle={toggleSort} /><SortTh label="Submitted" k="submitted" sort={sort} onToggle={toggleSort} /><SortTh label="Status" k="status" sort={sort} onToggle={toggleSort} /><SortTh label="Report" k="report" sort={sort} onToggle={toggleSort} /></tr></thead>
