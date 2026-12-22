@@ -53,7 +53,7 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
   const toast = useToast()
   const { data, error, loading, reload } = useAsync<any>(() => get(`/api/admin/bookings/${bookingId}`), [bookingId])
   const [tab, setTab] = useState<'overview' | 'edit' | 'audit' | 'conflicts' | 'emails'>('overview')
-  const [dlg, setDlg] = useState<null | 'approve' | 'reject' | 'cancel' | 'complete' | 'delete' | 'restore'>(null)
+  const [dlg, setDlg] = useState<null | 'approve' | 'reject' | 'cancel' | 'complete' | 'conclude' | 'delete' | 'restore'>(null)
   const [scan, setScan] = useState<'' | 'yes' | 'no'>('')       // the admin's answer in the Approve dialog; no default, it must be chosen
   useEffect(() => { if (dlg === 'approve') setScan('') }, [dlg])
   const force = useForceFlow()
@@ -74,6 +74,7 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
         {deleted && <button className="btn-primary" onClick={() => setDlg('restore')}><RotateCcw className="h-4 w-4" />Restore booking</button>}
         {!deleted && b.status === 'pending_approval' && <><button className="btn-success" onClick={() => setDlg('approve')}><Check className="h-4 w-4" />Approve</button><button className="btn-danger" onClick={() => setDlg('reject')}><X className="h-4 w-4" />Reject</button></>}
         {!deleted && b.status === 'approved' && <button className="btn-success" onClick={() => setDlg('complete')}><Check className="h-4 w-4" />Mark completed</button>}
+        {!deleted && b.status === 'approved' && b.requires_resource && !b.concluded_at && <button className="btn-warning" onClick={() => setDlg('conclude')}>Concluded, not completed</button>}
         {active && <button className="btn-secondary" onClick={() => setDlg('cancel')}><Trash2 className="h-4 w-4" />Cancel booking</button>}
         {!deleted && <button className="btn-secondary" onClick={() => setTab('edit')}><Pencil className="h-4 w-4" />Modify</button>}
         {!deleted && <button className="btn-secondary text-red-700" onClick={() => setDlg('delete')}><Trash2 className="h-4 w-4" />Delete booking</button>}
@@ -190,6 +191,9 @@ export function AdminBookingModal({ bookingId, onClose, onChanged }: { bookingId
       <ConfirmDialog open={dlg === 'complete'} title="Mark completed" tone="success" confirmLabel="Mark completed" requireReason={false} reasonLabel="Note (optional)" onClose={() => setDlg(null)}
         message={b.requires_resource ? 'Mark this booking completed on behalf of the engineer (for example when they forgot to). The days utilised are worked out automatically from the start date to today.' : 'Confirm that this activity has been carried out.'}
         onConfirm={async (note) => { try { await post(`/api/admin/bookings/${b.id}/complete`, { note: note || null }); toast('success', 'Booking marked completed'); setDlg(null); changed() } catch (e) { toast('error', validationMessage(e)) } }} />
+      <ConfirmDialog open={dlg === 'conclude'} title="Concluded but not completed" tone="warning" confirmLabel="Save as concluded" requireReason reasonLabel="What is still pending, and why is it not completed?" onClose={() => setDlg(null)}
+        message="The booking stays open and shows “Concluded – not completed” until it is marked completed. The engineer, the requester and administrators see your comment."
+        onConfirm={async (note) => { try { await post(`/api/admin/bookings/${b.id}/conclude`, { note }); toast('success', 'Marked as concluded, not completed'); setDlg(null); changed() } catch (e) { toast('error', validationMessage(e)) } }} />
       {force.dialog}
     </Modal>
   )

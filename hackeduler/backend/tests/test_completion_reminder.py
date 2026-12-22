@@ -166,3 +166,29 @@ def test_engineer_list_never_shows_cancelled_rejected_pending_and_is_sorted_by_d
     items = eng.get("/api/resource/bookings").json()["items"]
     assert [i["id"] for i in items] == [sooner["id"], later["id"]]                 # ascending by start date, nothing else
     assert {i["status"] for i in items} <= {"approved", "completed"}
+
+
+def test_admin_bookings_tabs_counts_and_conclude(admin, data, req1):
+    a = admin.post("/api/admin/bookings", json=booking_payload(data, start=MON + timedelta(days=35), application_name="OpenApp")).json()
+    b = admin.post("/api/admin/bookings", json=booking_payload(data, start=MON + timedelta(days=21), application_name="DoneApp")).json()
+    c = admin.post("/api/admin/bookings", json=booking_payload(data, start=MON + timedelta(days=49), application_name="GoneApp")).json()
+    admin.post(f"/api/admin/bookings/{b['id']}/complete", json={})
+    admin.post(f"/api/admin/bookings/{c['id']}/cancel", json={"reason": "not needed"})
+    pend = req1.post("/api/bookings", json=booking_payload(data, start=MON + timedelta(days=63), application_name="PendApp"))
+    assert pend.status_code == 201, pend.text
+    def names(**q): return [x["application_name"] for x in admin.get("/api/admin/bookings", params=q).json()["items"]]
+    assert set(names(tab="open")) == {"OpenApp", "PendApp"}
+    assert names(tab="completed") == ["DoneApp"] and names(tab="closed") == ["GoneApp"]
+    assert names(tab="open", status="approved") == ["OpenApp"] and names(tab="open", status="cancelled") == []
+    j = admin.get("/api/admin/bookings", params={"tab": "closed"}).json()
+    assert j["tab_counts"] == {"open": 2, "completed": 1, "closed": 1}               # counts ignore the chosen tab
+    assert admin.get("/api/admin/bookings", params={"tab": "nonsense"}).status_code == 422
+    assert names(q="OpenApp")  == ["OpenApp"] and admin.get("/api/admin/bookings", params={"q": "OpenApp", "tab": "completed"}).json()["tab_counts"]["open"] == 1
+    # the admin can also mark a booking concluded (comment required); it stays in the Upcoming / In progress tab
+    url = f"/api/admin/bookings/{a['id']}/conclude"
+    assert admin.post(url, json={"note": "x"}).status_code == 422
+    r = admin.post(url, json={"note": "Waiting for the client"})
+    assert r.status_code == 200 and r.json()["status"] == "approved"
+    row = [x for x in admin.get("/api/admin/bookings", params={"tab": "open"}).json()["items"] if x["id"] == a["id"]][0]
+    assert row["concluded_note"] == "Waiting for the client" and row["status"] == "approved"
+    assert admin.post(url, json={"note": "again again"}).status_code == 409

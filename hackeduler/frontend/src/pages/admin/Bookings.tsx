@@ -10,6 +10,14 @@ import { Empty, ErrorState, PageHeader, Pill, ScanPill, Spinner, StatusBadge, Re
 import { fmt, fmtDateTime } from '../../lib/dates'
 import { DaysCell } from '../../components/DaysCell'
 import { STATUS_LABELS, STATUS_ROW } from '../../lib/status'
+
+type TabKey = 'open' | 'completed' | 'closed'
+const TABS: { key: TabKey; label: string; statuses: string[] }[] = [
+  { key: 'open', label: 'Upcoming / In progress', statuses: ['pending_approval', 'approved'] },
+  { key: 'completed', label: 'Completed', statuses: [] },
+  { key: 'closed', label: 'Cancelled / Rejected / Expired', statuses: ['cancelled', 'rejected', 'expired'] },
+]
+const tabOfStatus = (s: string): TabKey => (s === 'completed' ? 'completed' : ['cancelled', 'rejected', 'expired'].includes(s) ? 'closed' : 'open')
 import { useAsync } from '../../lib/useAsync'
 
 export default function AdminBookings() {
@@ -17,11 +25,13 @@ export default function AdminBookings() {
   const f = { status: sp.get('status') ?? '', resource_id: sp.get('resource_id') ?? '', product_id: sp.get('product_id') ?? '', activity_type_id: sp.get('activity_type_id') ?? '', q: sp.get('q') ?? '', start: sp.get('start') ?? '', end: sp.get('end') ?? '', needs_review: sp.get('needs_review') ?? '', pci: sp.get('pci') ?? '', report: sp.get('report') ?? '', scan: sp.get('scan') ?? '', sort_by: sp.get('sort_by') ?? '', sort_dir: sp.get('sort_dir') ?? '' }
   // 'report' filter -> API params: shared / not_shared / V1 / Met
   const reportQs = f.report === 'shared' ? { report_shared: 'true' } : f.report === 'not_shared' ? { report_shared: 'false' } : f.report ? { report_shared: 'true', report_type: f.report } : {}
-  const { report: _r, ...fApi } = f
+  const tab: TabKey = (['open', 'completed', 'closed'] as const).find((t) => t === sp.get('tab')) ?? (f.status ? tabOfStatus(f.status) : 'open')   // a link like ?status=completed opens the right tab
+  const { report: _r, ...fApi0 } = f
+  const fApi = { ...fApi0, tab, sort_by: f.sort_by || 'dates', sort_dir: f.sort_by ? f.sort_dir : 'asc' }   // opens sorted by dates, earliest first
   const showDeleted = sp.get('deleted') === '1'
   const set = (k: keyof typeof f, v: string) => { const n = new URLSearchParams(sp); v ? n.set(k, v) : n.delete(k); setSp(n, { replace: true }) }
   const [page, setPage] = useState(0)
-  const sort: SortState | null = f.sort_by ? { key: f.sort_by, dir: f.sort_dir === 'desc' ? 'desc' : 'asc' } : null
+  const sort: SortState | null = f.sort_by ? { key: f.sort_by, dir: f.sort_dir === 'desc' ? 'desc' : 'asc' } : { key: 'dates', dir: 'asc' }
   const toggleSort = (k: string) => {
     const n = new URLSearchParams(sp)
     if (!sort || sort.key !== k) { n.set('sort_by', k); n.set('sort_dir', 'asc') } else if (sort.dir === 'asc') { n.set('sort_dir', 'desc') } else { n.delete('sort_by'); n.delete('sort_dir') }
@@ -31,7 +41,7 @@ export default function AdminBookings() {
   const sel = sp.get('booking')
   const setSel = (id: string | null) => { const n = new URLSearchParams(sp); if (id) n.set('booking', id); else n.delete('booking'); setSp(n, { replace: true }) }
   const PAGE = 50
-  const { data, error, loading, reload } = useAsync<{ total: number; items: AdminBooking[]; summary?: { total: number; pci: number; non_pci: number; report_shared: number; report_not_shared: number } }>(() => get('/api/admin/bookings' + qs({ ...fApi, ...reportQs, ...(showDeleted ? { include_deleted: 'true' } : {}), limit: PAGE, offset: page * PAGE })), [sp.toString(), page])
+  const { data, error, loading, reload } = useAsync<{ total: number; items: AdminBooking[]; summary?: { total: number; pci: number; non_pci: number; report_shared: number; report_not_shared: number }; tab_counts?: Record<TabKey, number> }>(() => get('/api/admin/bookings' + qs({ ...fApi, ...reportQs, ...(showDeleted ? { include_deleted: 'true' } : {}), limit: PAGE, offset: page * PAGE })), [sp.toString(), page])
   const resources = useAsync<ResourceAdmin[]>(() => get('/api/admin/resources'))
   const acts = useAsync<ActivityType[]>(() => get('/api/admin/activity-types'))
   const products = useAsync<Product[]>(() => get('/api/admin/products'))
@@ -43,6 +53,12 @@ export default function AdminBookings() {
           <a className="btn-secondary" href={'/api/admin/reports/bookings.xlsx' + qs({ status: f.status, start: f.start, end: f.end, resource_id: f.resource_id, product_id: f.product_id, pci: f.pci, scan: f.scan, ...reportQs })}><Download className="h-4 w-4" />Excel</a>
           <Link className="btn-primary" to="/admin/bookings/new"><CalendarPlus className="h-4 w-4" />Manual allocation</Link>
         </>} />
+      <div className="mb-3 flex rounded-md border border-slate-300 bg-surface p-0.5 w-fit max-w-full flex-wrap" role="tablist" aria-label="Booking tabs">
+        {TABS.map((t) => (
+          <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => { const n = new URLSearchParams(sp); n.set('tab', t.key); n.delete('status'); setPage(0); setSp(n, { replace: true }) }}
+            className={`rounded px-3 py-1 text-sm ${tab === t.key ? 'bg-accent text-accent-on' : 'text-slate-600 hover:bg-slate-100'}`}>{t.label}{data?.tab_counts ? <span className="ml-1 text-xs opacity-80">({data.tab_counts[t.key]})</span> : null}</button>
+        ))}
+      </div>
       <div className="mb-3 flex flex-wrap gap-2 text-sm" aria-live="polite" data-testid="booking-counts">
         <span className="card px-3 py-1.5"><b className="tabular-nums">{data?.summary?.total ?? data?.total ?? '…'}</b> {(data?.summary?.total ?? data?.total) === 1 ? 'booking' : 'bookings'}</span>
         <span className="card px-3 py-1.5">PCI <b className="tabular-nums">{data?.summary?.pci ?? '…'}</b> · Non-PCI <b className="tabular-nums">{data?.summary?.non_pci ?? '…'}</b></span>
@@ -51,7 +67,7 @@ export default function AdminBookings() {
       <div className="card mb-3 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-5">
         <label className="relative sm:col-span-2"><span className="sr-only">Search</span><Search className="absolute top-2 left-2 h-4 w-4 text-slate-400" /><input className="input pl-8" placeholder="Booking ID, application, version, POC…" value={f.q} onChange={(e) => set('q', e.target.value)} /></label>
         <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={showDeleted} onChange={(e) => { const n = new URLSearchParams(sp); e.target.checked ? n.set('deleted', '1') : n.delete('deleted'); setPage(0); setSp(n, { replace: true }) }} />Show deleted bookings</label>
-        <select className="input" aria-label="Status" value={f.status} onChange={(e) => set('status', e.target.value)}><option value="">All statuses</option>{Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        {TABS.find((t) => t.key === tab)!.statuses.length > 0 && <select className="input" aria-label="Status" value={f.status} onChange={(e) => set('status', e.target.value)}><option value="">All statuses</option>{Object.entries(STATUS_LABELS).filter(([k]) => TABS.find((t) => t.key === tab)!.statuses.includes(k)).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
         <select className="input" aria-label="Resource" value={f.resource_id} onChange={(e) => set('resource_id', e.target.value)}><option value="">All resources</option>{resources.data?.map((r) => <option key={r.id} value={r.id}>{r.display_name} – {r.engineer_name}</option>)}</select>
         <select className="input" aria-label="Product" value={f.product_id} onChange={(e) => set('product_id', e.target.value)}><option value="">All products</option>{products.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <select className="input" aria-label="Activity type" value={f.activity_type_id} onChange={(e) => set('activity_type_id', e.target.value)}><option value="">All activities</option>{acts.data?.map((a) => <option key={a.id} value={a.id}>{a.name}{a.base_duration_days ? ` (${a.base_duration_days}d)` : ''}</option>)}</select>

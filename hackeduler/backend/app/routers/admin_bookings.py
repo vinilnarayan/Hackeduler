@@ -133,6 +133,10 @@ def admin_calendar(start: date, end: date, activity_type_id: uuid.UUID | None = 
 
 # =============================================================== bookings
 # Sortable columns of the bookings list (applied before paging, so the whole result set is ordered).
+# The Bookings screen tabs: not completed (incl. concluded) / completed / released without work.
+_TABS = {"open": (BookingStatus.PENDING, BookingStatus.APPROVED), "completed": (BookingStatus.COMPLETED,),
+         "closed": (BookingStatus.CANCELLED, BookingStatus.REJECTED, BookingStatus.EXPIRED)}
+
 _SORTS = {
     "id": lambda: Booking.id, "application": lambda: func.lower(Booking.application_name),
     "version": lambda: Booking.application_version, "activity": lambda: func.lower(Booking.activity_name_snapshot),
@@ -145,6 +149,14 @@ _SORTS = {
 }
 
 
+@router.post("/bookings/{booking_id}/conclude")
+def conclude(booking_id: uuid.UUID, body: CompleteIn, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """Mark an approved booking "concluded but not completed" on the engineer's behalf (comment required)."""
+    b = booking_service.conclude(db, admin, booking_id, body.note)
+    commit(db)
+    return {"id": str(b.id), "status": b.status, "concluded_at": b.concluded_at, "concluded_note": b.concluded_note}
+
+
 @router.get("/bookings")
 def list_bookings(
     status: str | None = None, resource_id: uuid.UUID | None = None, activity_type_id: uuid.UUID | None = None,
@@ -153,7 +165,7 @@ def list_bookings(
     report_type: str | None = Query(None, max_length=10), scan: str | None = Query(None, pattern="^(yes|no|none)$"),
     sort_by: str | None = Query(None, max_length=20), sort_dir: str = Query("asc", pattern="^(asc|desc)$"), limit: int = Query(200, le=1000), offset: int = 0,
     product_id: uuid.UUID | None = None, implementation_id: uuid.UUID | None = None, requires_resource: bool | None = None,
-    include_deleted: bool = False,
+    include_deleted: bool = False, tab: str | None = Query(None, pattern="^(open|completed|closed)$"),
     db: Session = Depends(get_db),
 ):
     if include_deleted:
@@ -165,10 +177,6 @@ def list_bookings(
         stmt = stmt.where(Booking.implementation_id == implementation_id)
     if requires_resource is not None:
         stmt = stmt.where(Booking.requires_resource.is_(requires_resource))
-    if status:
-        if status not in BookingStatus.ALL:
-            raise bad_request("Invalid status filter.")
-        stmt = stmt.where(Booking.status == status)
     if resource_id:
         stmt = stmt.where(Booking.uses_resource(resource_id))
     if activity_type_id:
@@ -197,6 +205,16 @@ def list_bookings(
         except ValueError:
             pass
         stmt = stmt.where(or_(*conds))
+    # Tab counts cover everything matching the other filters (not the status / tab chosen).
+    cnt = stmt.subquery()
+    by_status = dict(db.execute(select(cnt.c.status, func.count()).group_by(cnt.c.status)).all())
+    tab_counts = {t: sum(by_status.get(x, 0) for x in sts) for t, sts in _TABS.items()}
+    if tab:
+        stmt = stmt.where(Booking.status.in_(_TABS[tab]))
+    if status:
+        if status not in BookingStatus.ALL:
+            raise bad_request("Invalid status filter.")
+        stmt = stmt.where(Booking.status == status)
     sub = stmt.subquery()
     total, pci_n, shared_n = db.execute(select(
         func.count(), func.count().filter(sub.c.pci_dss_scope.is_(True)), func.count().filter(sub.c.report_shared.is_(True)))
@@ -211,7 +229,8 @@ def list_bookings(
     rows = db.scalars(stmt.order_by(*order).limit(limit).offset(offset)).unique().all()
     # Counts cover EVERYTHING that matches the filters (not just this page).
     return {"total": total, "items": [_out(db, b) for b in rows],
-            "summary": {"total": total, "pci": pci_n, "non_pci": total - pci_n, "report_shared": shared_n, "report_not_shared": total - shared_n}}
+            "summary": {"total": total, "pci": pci_n, "non_pci": total - pci_n, "report_shared": shared_n, "report_not_shared": total - shared_n},
+            "tab_counts": tab_counts}
 
 
 @router.get("/bookings/{booking_id}")
