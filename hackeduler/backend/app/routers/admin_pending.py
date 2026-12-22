@@ -25,7 +25,7 @@ def build(db: Session, only_resource_id=None) -> dict:
     rows = db.scalars(
         select(Booking).where(
             Booking.pending_dismissed_at.is_(None),
-            ((Booking.status == BookingStatus.APPROVED) & (Booking.end_date < today))
+            ((Booking.status == BookingStatus.APPROVED) & ((Booking.end_date < today) | Booking.concluded_at.is_not(None)))
             | ((Booking.status == BookingStatus.COMPLETED) & (Booking.report_shared.is_not(True)))
         ).order_by(Booking.end_date, Booking.created_at)
     ).unique().all()
@@ -39,6 +39,7 @@ def build(db: Session, only_resource_id=None) -> dict:
             "kind": kind, "booking_id": str(b.id), "application_name": b.application_name,
             "application_version": b.application_version, "activity_name": b.activity_type.name if b.activity_type else None,
             "start_date": b.start_date, "end_date": b.end_date, "days_since_end": days, "status": b.status,
+            "concluded": b.concluded_at is not None, "concluded_note": b.concluded_note,
         }
         for r in ([b.resource] if b.resource else []) + list(b.extra_resources):
             if r.id in by_engineer:

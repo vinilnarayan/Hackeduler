@@ -368,3 +368,7 @@ In **My assignments → open an approved booking**, **Mark completed early** (en
 
 ## Team Calendar: scans that need no resource
 The day pop-up has a separate **Scans without a resource** section (XBOW etc.), the grid shows a purple chip on those days, and the **Engineer** filter has **⚙ XBOW scans (no resource)** to show only them. They do not count as booked days and do not change who is free.
+
+## Tabs, sorting and "Concluded – not completed"
+- **My assignments** (engineer) has two tabs, *Upcoming / In progress* and *Completed*, sorted by dates (earliest first). **My Bookings** (requester) has *Upcoming / In progress* (pending, approved, concluded), *Completed* and *Cancelled / Rejected / Expired*. Engineers never see cancelled bookings.
+- **Concluded, not completed:** the engineer finished their part but the booking is not complete. Mandatory comment; the status stays Approved and shows an orange badge; admins and the requester see the comment. The booking is completed later with *Mark completed* (engineer or admin). Migration **0034** adds three nullable columns to `bookings` (no existing data changes); `./deploy.sh` applies it.

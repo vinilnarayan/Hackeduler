@@ -17,6 +17,7 @@ async function open(r = row()) {
   api.get.mockResolvedValue({ total: 1, items: [r] })
   api.patch.mockResolvedValue({})
   render(<MemoryRouter><Assignments /></MemoryRouter>)
+  if (r.status === 'completed') fireEvent.click(await screen.findByRole('tab', { name: /^Completed/ }))
   fireEvent.click(await screen.findByText('Portal'))
 }
 

@@ -125,3 +125,44 @@ def test_engineer_completes_early_only_with_a_comment(admin, data):
 def test_ended_booking_still_completes_without_a_comment(admin, data):
     b = _ended(admin, data)
     assert _eng(admin, data).post(f"/api/resource/bookings/{b['id']}/complete").status_code == 200
+
+
+def test_engineer_can_conclude_without_completing_then_complete_later(admin, data, req1):
+    from app.models import AuditLog
+    b = admin.post("/api/admin/bookings", json=booking_payload(data, start=MON + timedelta(days=28))).json()   # still ahead
+    eng = _eng(admin, data)
+    url = f"/api/resource/bookings/{b['id']}/conclude"
+    for body in ({}, {"note": ""}, {"note": "  "}, {"note": "ab"}):
+        r = eng.post(url, json=body)
+        assert r.status_code == 422 and r.json()["error"]["code"] == "conclusion_note_required", r.text
+    assert _eng(admin, data, "eng2@test.local", 1).post(url, json={"note": "not my booking"}).status_code == 404
+    r = eng.post(url, json={"note": "Report waiting for client input"})
+    assert r.status_code == 200 and r.json()["status"] == "approved" and r.json()["concluded_note"] == "Report waiting for client input"
+    assert eng.post(url, json={"note": "again please"}).status_code == 409
+    assert _status(b["id"]) == "approved"                                          # status unchanged
+    row = [x for x in eng.get("/api/resource/bookings").json()["items"] if x["id"] == b["id"]][0]
+    assert row["concluded_at"] and row["concluded_note"] == "Report waiting for client input"
+    assert admin.get(f"/api/admin/bookings/{b['id']}").json()["booking"]["concluded_note"]
+    # it is a pending "complete" item for the engineer and the admin even though the end date is ahead
+    mine = eng.get("/api/resource/pending-actions").json()
+    assert mine["counts"]["complete"] == 1 and mine["engineers"][0]["items"][0]["concluded"] is True
+    assert admin.get("/api/admin/pending-actions").json()["counts"]["complete"] == 1
+    db = SessionLocal()
+    assert db.query(AuditLog).filter(AuditLog.action == "booking.concluded", AuditLog.booking_id == uuid.UUID(b["id"])).count() == 1
+    db.close()
+    # completing later needs no new comment, even before the planned end date
+    assert eng.post(f"/api/resource/bookings/{b['id']}/complete").status_code == 200
+    assert _status(b["id"]) == "completed"
+    assert eng.post(url, json={"note": "too late now"}).status_code == 409         # only approved bookings can be concluded
+
+
+def test_engineer_list_never_shows_cancelled_rejected_pending_and_is_sorted_by_date(admin, data, req1):
+    eng = _eng(admin, data)
+    later = admin.post("/api/admin/bookings", json=booking_payload(data, start=MON + timedelta(days=35))).json()
+    sooner = admin.post("/api/admin/bookings", json=booking_payload(data, start=MON + timedelta(days=21), application_name="Sooner")).json()
+    cancelled = admin.post("/api/admin/bookings", json=booking_payload(data, start=MON + timedelta(days=49), application_name="Gone")).json()
+    assert admin.post(f"/api/admin/bookings/{cancelled['id']}/cancel", json={"reason": "not needed"}).status_code == 200
+    pend = req1.post("/api/bookings", json=booking_payload(data, start=MON + timedelta(days=63), application_name="Waiting"))
+    items = eng.get("/api/resource/bookings").json()["items"]
+    assert [i["id"] for i in items] == [sooner["id"], later["id"]]                 # ascending by start date, nothing else
+    assert {i["status"] for i in items} <= {"approved", "completed"}
