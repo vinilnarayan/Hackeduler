@@ -182,8 +182,10 @@ def test_admin_bookings_tabs_counts_and_conclude(admin, data, req1):
     assert names(tab="open", status="approved") == ["OpenApp"] and names(tab="open", status="cancelled") == []
     j = admin.get("/api/admin/bookings", params={"tab": "closed"}).json()
     assert j["tab_counts"] == {"open": 2, "completed": 1, "closed": 1}               # counts ignore the chosen tab
+    assert j["total"] == 1 and j["summary"]["total"] == 4                            # list = the tab; chips = the whole match
+    assert admin.get("/api/admin/bookings", params={"status": "cancelled"}).json()["tab_counts"] == {"open": 0, "completed": 0, "closed": 1}
     assert admin.get("/api/admin/bookings", params={"tab": "nonsense"}).status_code == 422
-    assert names(q="OpenApp")  == ["OpenApp"] and admin.get("/api/admin/bookings", params={"q": "OpenApp", "tab": "completed"}).json()["tab_counts"]["open"] == 1
+    assert names(q="OpenApp")  == ["OpenApp"] and admin.get("/api/admin/bookings", params={"q": "OpenApp", "tab": "completed"}).json()["tab_counts"] == {"open": 1, "completed": 0, "closed": 0}
     # the admin can also mark a booking concluded (comment required); it stays in the Upcoming / In progress tab
     url = f"/api/admin/bookings/{a['id']}/conclude"
     assert admin.post(url, json={"note": "x"}).status_code == 422

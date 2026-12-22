@@ -205,20 +205,21 @@ def list_bookings(
         except ValueError:
             pass
         stmt = stmt.where(or_(*conds))
-    # Tab counts cover everything matching the other filters (not the status / tab chosen).
-    cnt = stmt.subquery()
-    by_status = dict(db.execute(select(cnt.c.status, func.count()).group_by(cnt.c.status)).all())
-    tab_counts = {t: sum(by_status.get(x, 0) for x in sts) for t, sts in _TABS.items()}
-    if tab:
-        stmt = stmt.where(Booking.status.in_(_TABS[tab]))
+    # The search criteria (status included) are common to all tabs: the tab counts and the summary chips cover the whole match,
+    # the list itself only the chosen tab.
     if status:
         if status not in BookingStatus.ALL:
             raise bad_request("Invalid status filter.")
         stmt = stmt.where(Booking.status == status)
-    sub = stmt.subquery()
-    total, pci_n, shared_n = db.execute(select(
-        func.count(), func.count().filter(sub.c.pci_dss_scope.is_(True)), func.count().filter(sub.c.report_shared.is_(True)))
-        .select_from(sub)).one()
+    whole = stmt.subquery()
+    by_status = dict(db.execute(select(whole.c.status, func.count()).group_by(whole.c.status)).all())
+    tab_counts = {t: sum(by_status.get(x, 0) for x in sts) for t, sts in _TABS.items()}
+    all_n, pci_n, shared_n = db.execute(select(
+        func.count(), func.count().filter(whole.c.pci_dss_scope.is_(True)), func.count().filter(whole.c.report_shared.is_(True)))
+        .select_from(whole)).one()
+    if tab:
+        stmt = stmt.where(Booking.status.in_(_TABS[tab]))
+    total = db.scalar(select(func.count()).select_from(stmt.subquery()))
     order = [Booking.submitted_at.desc()]                                  # default: newest first
     if sort_by:
         if sort_by not in _SORTS:
@@ -229,7 +230,7 @@ def list_bookings(
     rows = db.scalars(stmt.order_by(*order).limit(limit).offset(offset)).unique().all()
     # Counts cover EVERYTHING that matches the filters (not just this page).
     return {"total": total, "items": [_out(db, b) for b in rows],
-            "summary": {"total": total, "pci": pci_n, "non_pci": total - pci_n, "report_shared": shared_n, "report_not_shared": total - shared_n},
+            "summary": {"total": all_n, "pci": pci_n, "non_pci": all_n - pci_n, "report_shared": shared_n, "report_not_shared": all_n - shared_n},
             "tab_counts": tab_counts}
 
 

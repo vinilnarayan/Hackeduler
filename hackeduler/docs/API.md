@@ -316,3 +316,5 @@ When a booking is completed (engineer, admin or Spark) the app saves, per engine
 
 | GET | `/api/admin/bookings` | New `tab` filter: `open` (pending approval, approved, incl. concluded), `completed`, `closed` (cancelled, rejected, expired); combines with `status`. The reply carries `tab_counts` `{open, completed, closed}` computed for the other filters (not the tab or status). The screen opens on `tab=open` sorted by `dates` ascending |
 | POST | `/api/admin/bookings/{id}/conclude` | Body `{note}` (required, 3–500 chars): mark an approved booking *concluded but not completed* on the engineer's behalf. Same rules as the engineer endpoint |
+
+| GET | `/api/admin/bookings` | (update) The search criteria **including `status`** are common to all tabs: `tab_counts` and `summary` cover the whole match across the tabs; `total` and `items` cover only the chosen `tab` |
