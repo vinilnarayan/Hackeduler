@@ -30,11 +30,17 @@ ALLOWED_VARIABLES = {
     "Booking Status", "Change Summary", "Reason", "Requester", "App URL", "Product", "Implementation",
     "User Name", "User Email", "Role", "Engineer Name", "Engineer Names", "Additional Comments", "Required Details", "Days Until Start", "Modified By",
     "Report Link", "Report Type", "Report Comments",
+    "Message Subject", "Message", "Importance Tag",      # the message an administrator sends to POCs
 }
 
 SIGNATURE = "\n\nRegards,\nOffensive Security Team\n"
 
 DEFAULT_TEMPLATES: dict[str, dict[str, str]] = {
+    "admin_message_poc": {
+        "name": "Admin message (to POC)",
+        "subject": "[Hackeduler] {{Message Subject}}",
+        "body": "{{Importance Tag}}\n\nHello {{POC Name}},\n\n{{Message}}" + SIGNATURE,
+    },
     "booking_submitted_admin": {
         "name": "New booking request (to admins)",
         "subject": "[Hackeduler] New Booking Request – {{Booking ID}}",
@@ -283,7 +289,7 @@ def enqueue(db: Session, key: str, recipients: list[str], ctx: dict[str, Any], b
 
 
 def enqueue_combined(db: Session, key: str, to: list[str], cc: list[str], ctx: dict[str, Any],
-                     booking_id: uuid.UUID | None = None) -> EmailNotificationLog | None:
+                     booking_id: uuid.UUID | None = None, importance: str | None = None) -> EmailNotificationLog | None:
     """ONE email addressed To everyone in ``to`` with ``cc`` copied - the same message, not a copy per person.
     Addresses are de-duplicated; anyone in To is dropped from Cc."""
     tpl = _get_template(db, key)
@@ -301,7 +307,7 @@ def enqueue_combined(db: Session, key: str, to: list[str], cc: list[str], ctx: d
         return None
     subject = render(tpl[0], ctx).replace("\r", " ").replace("\n", " ")[:300]
     row = EmailNotificationLog(id=uuid.uuid4(), template_key=key, booking_id=booking_id, recipient=", ".join(to_l),
-                               cc=", ".join(cc_l) or None, subject=subject, **dict(zip(("body", "body_html"), _bodies(tpl, ctx, subject))))
+                               cc=", ".join(cc_l) or None, subject=subject, importance=importance, **dict(zip(("body", "body_html"), _bodies(tpl, ctx, subject))))
     db.add(row)
     return row
 
@@ -333,6 +339,26 @@ def poc_recipients(db: Session, b: Booking) -> list[str]:
     if settings_service.get_setting(db, "notify_requester_copy") and b.requester and b.source == "requester":
         rec.append(b.requester.email)
     return rec
+
+
+IMPORTANCE_TAGS = {"medium": ("Importance: Medium", "#fef3c7", "#92400e"), "high": ("Importance: High", "#fee2e2", "#991b1b")}
+
+
+def send_admin_message(db: Session, b: Booking, subject: str, message: str, importance: str, sender: str) -> EmailNotificationLog | None:
+    """An administrator's own message to the booking's POC(s): ONE email (To = the POC(s), Cc = the admin notification
+    recipients), in the same branded layout as every other email. Placeholders in the subject / message are filled in
+    for this booking. Returns None when the booking has no POC address."""
+    to = split_emails(b.poc_email)
+    if not to:
+        return None
+    base = booking_context(b)
+    ctx = {**base, "Message Subject": render(subject, base).replace("\r", " ").replace("\n", " ").strip()[:200],
+           "Message": render(message, base).strip(), "Modified By": sender}
+    tag = IMPORTANCE_TAGS.get(importance)
+    ctx["Importance Tag"] = tag[0] if tag else ""
+    if tag:
+        ctx["_html"] = {"Importance Tag": f'<p style="margin:0 0 14px;"><span style="display:inline-block;border-radius:4px;padding:2px 10px;font-size:12px;font-weight:700;background:{tag[1]};color:{tag[2]};">{tag[0]}</span></p>'}
+    return enqueue_combined(db, "admin_message_poc", to, admin_recipients(db), ctx, b.id, importance=importance if importance != "low" else "low")
 
 
 def notify_submitted(db: Session, b: Booking) -> None:

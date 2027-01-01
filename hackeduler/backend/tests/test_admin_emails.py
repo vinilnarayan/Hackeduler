@@ -2,10 +2,11 @@
 from sqlalchemy import select
 
 from app.db import SessionLocal
-from app.models import EmailNotificationLog
+import uuid
+from app.models import AuditLog, EmailNotificationLog
 from app.services import email_sender
 
-from .conftest import booking_payload
+from .conftest import MON, booking_payload
 
 ADMINS = ["admin1@example.com", "admin2@example.com", "Admin3@example.com", "admin1@example.com"]   # one duplicate
 
@@ -102,3 +103,51 @@ def test_admin_modify_can_skip_the_email_and_records_the_choice(admin, req1, dat
     finally:
         db.close()
     assert admin.patch(f"/api/admin/bookings/{bid}", json={"poc_name": "X", "reason": "r", "notify": "maybe"}).status_code == 422
+
+
+def test_admin_sends_a_message_to_the_pocs_of_selected_bookings(admin, data):
+    admin.put("/api/admin/settings", json={"values": {"admin_notification_recipients": ["boss1@example.com", "boss2@example.com"]}})
+    one = admin.post("/api/admin/bookings", json=booking_payload(data, 0, start=MON, application_name="App One", poc_name="Pat One", poc_email="pat@example.com")).json()
+    two = admin.post("/api/admin/bookings", json=booking_payload(data, 1, start=MON, application_name="App Two", poc_name="Pat One", poc_email="pat@example.com")).json()   # same POC
+    payload = {"booking_ids": [one["id"], two["id"]], "subject": "Need credentials for {{Application Name}}",
+               "message": "Hello again,\nPlease share them for {{Application Name}} ({{Booking ID}}).", "importance": "high"}
+    r = admin.post("/api/admin/bookings/send-email", json=payload)
+    assert r.status_code == 200 and r.json() == {"queued": 2, "skipped": []}                  # one email per booking, even for the same POC
+    db = SessionLocal()
+    try:
+        rows = db.scalars(select(EmailNotificationLog).where(EmailNotificationLog.template_key == "admin_message_poc").order_by(EmailNotificationLog.subject)).all()
+        assert [x.subject for x in rows] == ["[Hackeduler] Need credentials for App One", "[Hackeduler] Need credentials for App Two"]
+        for x, b in zip(rows, (one, two)):
+            assert x.recipient == "pat@example.com" and x.cc == "boss1@example.com, boss2@example.com" and x.importance == "high" and x.booking_id == uuid.UUID(b["id"])
+            assert "Importance: High" in x.body and f"({b['id']})" in x.body and "Hello Pat One," in x.body
+            assert "Importance: High" in x.body_html and "<!doctype" in x.body_html.lower() and "Offensive Security Team" in x.body
+            m = email_sender.build_message(db, x)
+            assert m["X-Priority"].startswith("1") and m["Importance"] == "High" and m["Cc"].startswith("boss1@example.com")
+        assert db.scalars(select(AuditLog).where(AuditLog.action == "booking.admin_email")).all().__len__() == 2
+    finally:
+        db.close()
+    # low: no banner, no priority header; medium: banner only
+    admin.post("/api/admin/bookings/send-email", json={**payload, "booking_ids": [one["id"]], "subject": "Low one", "importance": "low"})
+    admin.post("/api/admin/bookings/send-email", json={**payload, "booking_ids": [one["id"]], "subject": "Medium one", "importance": "medium"})
+    db = SessionLocal()
+    try:
+        low = db.scalars(select(EmailNotificationLog).where(EmailNotificationLog.subject == "[Hackeduler] Low one")).one()
+        med = db.scalars(select(EmailNotificationLog).where(EmailNotificationLog.subject == "[Hackeduler] Medium one")).one()
+        assert "Importance" not in low.body and email_sender.build_message(db, low)["Importance"] is None
+        assert "Importance: Medium" in med.body and email_sender.build_message(db, med)["Importance"] == "Normal"
+    finally:
+        db.close()
+
+
+def test_admin_send_email_validation(admin, req1, data):
+    b = admin.post("/api/admin/bookings", json=booking_payload(data, 0, start=MON)).json()
+    url = "/api/admin/bookings/send-email"
+    ok = {"booking_ids": [b["id"]], "subject": "Hi", "message": "Body"}
+    assert admin.post(url, json={**ok, "subject": "  "}).status_code == 422
+    assert admin.post(url, json={**ok, "message": ""}).status_code == 422
+    assert admin.post(url, json={**ok, "importance": "urgent"}).status_code == 422
+    assert admin.post(url, json={**ok, "booking_ids": []}).status_code == 422
+    assert admin.post(url, json={**ok, "booking_ids": [b["id"]] * 2 + [str(uuid.uuid4())]}).status_code == 404
+    assert admin.post(url, json={**ok, "message": "Hello {{Not A Variable}}"}).status_code == 422
+    assert admin.post(url, json={**ok, "subject": "<b>x</b>"}).status_code == 422               # no markup, as everywhere
+    assert req1.post(url, json=ok).status_code == 403                                           # admin only

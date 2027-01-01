@@ -1,7 +1,8 @@
 import VersionCell from '../../components/VersionCell'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { AlertTriangle, CalendarPlus, Download, Search } from 'lucide-react'
+import { AlertTriangle, CalendarPlus, Download, Mail, Search } from 'lucide-react'
+import { SendEmailDialog } from '../../components/SendEmailDialog'
 import { get, qs } from '../../api/client'
 import type { ActivityType, AdminBooking, Product, ResourceAdmin } from '../../api/types'
 import { AdminBookingModal } from '../../components/AdminBookingModal'
@@ -31,6 +32,10 @@ export default function AdminBookings() {
   const showDeleted = sp.get('deleted') === '1'
   const set = (k: keyof typeof f, v: string) => { const n = new URLSearchParams(sp); v ? n.set(k, v) : n.delete(k); setSp(n, { replace: true }) }
   const [page, setPage] = useState(0)
+  const [picked, setPicked] = useState<Record<string, AdminBooking>>({})      // rows ticked for "Send email" (kept across tabs and pages)
+  const [mailing, setMailing] = useState(false)
+  const pickedList = Object.values(picked)
+  const toggleOne = (b: AdminBooking) => setPicked((p) => { const n = { ...p }; if (n[b.id]) delete n[b.id]; else n[b.id] = b; return n })
   const sort: SortState | null = f.sort_by ? { key: f.sort_by, dir: f.sort_dir === 'desc' ? 'desc' : 'asc' } : { key: 'dates', dir: 'asc' }
   const toggleSort = (k: string) => {
     const n = new URLSearchParams(sp)
@@ -49,6 +54,7 @@ export default function AdminBookings() {
     <div>
       <PageHeader title="Bookings" subtitle="Review, approve, reject, modify and reassign bookings."
         actions={<>
+          <button type="button" className="btn-primary" disabled={!pickedList.length} onClick={() => setMailing(true)} title={pickedList.length ? 'Email the POC of each selected booking' : 'Tick one or more bookings first'}><Mail className="h-4 w-4" />Send email{pickedList.length ? ` (${pickedList.length})` : ''}</button>
           <a className="btn-secondary" href={'/api/admin/reports/bookings.csv' + qs({ status: f.status, start: f.start, end: f.end, resource_id: f.resource_id, product_id: f.product_id, pci: f.pci, scan: f.scan, ...reportQs })}><Download className="h-4 w-4" />CSV</a>
           <a className="btn-secondary" href={'/api/admin/reports/bookings.xlsx' + qs({ status: f.status, start: f.start, end: f.end, resource_id: f.resource_id, product_id: f.product_id, pci: f.pci, scan: f.scan, ...reportQs })}><Download className="h-4 w-4" />Excel</a>
           <Link className="btn-primary" to="/admin/bookings/new"><CalendarPlus className="h-4 w-4" />Manual allocation</Link>
@@ -78,13 +84,15 @@ export default function AdminBookings() {
             className={`-mb-0.5 rounded-t-md border-b-[3px] px-4 py-2 text-sm ${tab === t.key ? 'border-accent bg-surface font-semibold text-accent-700' : 'border-transparent text-slate-600 hover:bg-slate-100'}`}>{t.label}{data?.tab_counts ? <span className="ml-1 text-xs opacity-80">({data.tab_counts[t.key]})</span> : null}</button>
         ))}
       </div>
+      {pickedList.length > 0 && <div className="my-2 flex flex-wrap items-center gap-3 rounded-md border border-blue-200 bg-blue-50 px-3 py-1.5 text-sm" data-testid="selection-bar"><b>{pickedList.length} selected</b><button type="button" className="text-accent-700 underline" onClick={() => setPicked({})}>Clear selection</button><span className="text-xs text-slate-500">The selection is kept when you change tab or page.</span></div>}
       <div className="card overflow-x-auto rounded-t-none">
         {error ? <ErrorState message={error} onRetry={reload} /> : loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="No bookings match the filters" /> : (
           <table className="min-w-full divide-y divide-slate-200">
-            <thead className="bg-slate-50"><tr><SortTh label="Booking" k="id" sort={sort} onToggle={toggleSort} /><SortTh label="Application" k="application" sort={sort} onToggle={toggleSort} /><SortTh label="Version" k="version" sort={sort} onToggle={toggleSort} /><SortTh label="Product" k="product" sort={sort} onToggle={toggleSort} /><SortTh label="Activity" k="activity" sort={sort} onToggle={toggleSort} /><SortTh label="PCI" k="pci" sort={sort} onToggle={toggleSort} /><SortTh label="Resource / Engineer" k="resource" sort={sort} onToggle={toggleSort} /><SortTh label="Dates" k="dates" sort={sort} onToggle={toggleSort} /><th className="th">DAYS</th><SortTh label="POC" k="poc" sort={sort} onToggle={toggleSort} /><SortTh label="Requester" k="requester" sort={sort} onToggle={toggleSort} /><SortTh label="Submitted" k="submitted" sort={sort} onToggle={toggleSort} /><SortTh label="Status" k="status" sort={sort} onToggle={toggleSort} /><SortTh label="Report" k="report" sort={sort} onToggle={toggleSort} /></tr></thead>
+            <thead className="bg-slate-50"><tr><th className="th w-8"><input type="checkbox" aria-label="Select all bookings on this page" checked={data.items.length > 0 && data.items.every((b) => picked[b.id])} onChange={(e) => setPicked((p) => { const n = { ...p }; for (const b of data.items) { if (e.target.checked) n[b.id] = b; else delete n[b.id] } return n })} /></th><SortTh label="Booking" k="id" sort={sort} onToggle={toggleSort} /><SortTh label="Application" k="application" sort={sort} onToggle={toggleSort} /><SortTh label="Version" k="version" sort={sort} onToggle={toggleSort} /><SortTh label="Product" k="product" sort={sort} onToggle={toggleSort} /><SortTh label="Activity" k="activity" sort={sort} onToggle={toggleSort} /><SortTh label="PCI" k="pci" sort={sort} onToggle={toggleSort} /><SortTh label="Resource / Engineer" k="resource" sort={sort} onToggle={toggleSort} /><SortTh label="Dates" k="dates" sort={sort} onToggle={toggleSort} /><th className="th">DAYS</th><SortTh label="POC" k="poc" sort={sort} onToggle={toggleSort} /><SortTh label="Requester" k="requester" sort={sort} onToggle={toggleSort} /><SortTh label="Submitted" k="submitted" sort={sort} onToggle={toggleSort} /><SortTh label="Status" k="status" sort={sort} onToggle={toggleSort} /><SortTh label="Report" k="report" sort={sort} onToggle={toggleSort} /></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {data.items.map((b) => (
                 <tr key={b.id} tabIndex={0} className={`cursor-pointer ${b.deleted_at ? 'bg-slate-100 text-slate-500 line-through dark:bg-slate-500/10' : STATUS_ROW[b.status]}`} onClick={() => setSel(b.id)} onKeyDown={(e) => e.key === 'Enter' && setSel(b.id)}>
+                  <td className="td w-8" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select booking ${b.application_name}`} checked={!!picked[b.id]} onChange={() => toggleOne(b)} /></td>
                   <td className="td min-w-[17rem] font-mono text-xs break-all" title={b.id}>{b.id}</td>
                   <td className="td"><div className="font-medium">{b.application_name}</div><div className="mt-1"><ScanPill value={b.suitable_to_scan} /></div></td>
                   <VersionCell version={b.application_version} comment={b.additional_comments} />
@@ -112,6 +120,7 @@ export default function AdminBookings() {
         <div className="mt-3 flex items-center justify-end gap-2 text-sm"><span className="text-slate-500">{page * PAGE + 1}–{Math.min((page + 1) * PAGE, data.total)} of {data.total}</span>
           <button className="btn-secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button><button className="btn-secondary" disabled={(page + 1) * PAGE >= data.total} onClick={() => setPage(page + 1)}>Next</button></div>
       )}
+      <SendEmailDialog open={mailing} bookings={pickedList} onClose={() => setMailing(false)} onSent={() => { setMailing(false); setPicked({}) }} />
       {sel && <AdminBookingModal bookingId={sel} onClose={() => setSel(null)} onChanged={reload} />}
     </div>
   )
