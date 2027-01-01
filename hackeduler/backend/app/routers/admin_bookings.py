@@ -38,6 +38,7 @@ from ..schemas import (
     ApproveIn,
     AuditOut,
     BookingModify,
+    SendEmailIn,
     CancelIn,
     ChangeDecisionIn,
     CompleteIn,
@@ -47,7 +48,7 @@ from ..schemas import (
     ReportIn,
     booking_admin_out,
 )
-from ..services import availability, booking_service, conflicts, initiation, reports
+from ..services import audit, availability, booking_service, conflicts, initiation, notifications, reports
 from ..services.booking_service import ForceOptions
 from ..services.calendar_engine import SchedulingError
 from .common import commit
@@ -147,6 +148,31 @@ _SORTS = {
     "resource": lambda: select(func.lower(SecurityResource.display_name)).where(SecurityResource.id == Booking.resource_id).scalar_subquery(),
     "requester": lambda: select(func.lower(User.full_name)).where(User.id == Booking.requester_id).scalar_subquery(),
 }
+
+
+@router.post("/bookings/send-email")
+def send_email(body: SendEmailIn, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """Send one email per selected booking to that booking's POC(s), the admin notification recipients in Cc."""
+    try:
+        notifications.validate_template(body.subject, body.message)        # unknown {{placeholders}} are rejected
+    except ValueError as e:
+        raise bad_request(str(e))
+    ids = list(dict.fromkeys(body.booking_ids))
+    found = {b.id: b for b in db.scalars(select(Booking).where(Booking.id.in_(ids))).unique()}
+    if len(found) != len(ids):
+        raise not_found("Booking")
+    queued, skipped = 0, []
+    for bid in ids:
+        b = found[bid]
+        row = notifications.send_admin_message(db, b, body.subject, body.message, body.importance, admin.full_name)
+        if row is None:
+            skipped.append({"booking_id": str(b.id), "application_name": b.application_name, "reason": "no POC email address"})
+            continue
+        queued += 1
+        audit.record(db, "booking.admin_email", admin, entity_type="booking", entity_id=b.id, booking_id=b.id,
+                     new={"subject": row.subject, "to": row.recipient, "cc": row.cc, "importance": body.importance}, reason=None)
+    commit(db)
+    return {"queued": queued, "skipped": skipped}
 
 
 @router.post("/bookings/{booking_id}/conclude")

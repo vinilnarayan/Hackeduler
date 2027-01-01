@@ -345,6 +345,21 @@ class AdminBookingCreate(BookingCreate):
     suitable_to_scan: bool = False          # an admin booking is approved straight away, so the decision is made here
 
 
+class SendEmailIn(BaseModel):
+    """An administrator's message to the POCs of the selected bookings (one email per booking)."""
+    booking_ids: list[uuid.UUID] = Field(min_length=1, max_length=50)
+    subject: str = Field(min_length=1, max_length=200)
+    message: str = Field(min_length=1, max_length=5000)
+    importance: Literal["low", "medium", "high"] = "low"
+
+    @field_validator("subject", "message")
+    @classmethod
+    def _not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("must not be blank")
+        return v
+
+
 class BookingModify(Strict):
     resource_id: uuid.UUID | None = None
     start_date: date | None = None

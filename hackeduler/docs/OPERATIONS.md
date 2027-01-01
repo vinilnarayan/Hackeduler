@@ -376,3 +376,7 @@ The day pop-up has a separate **Scans without a resource** section (XBOW etc.), 
 **Admin → Bookings** has the same three tabs as the requester (*Upcoming / In progress*, *Completed*, *Cancelled / Rejected / Expired*, with counts), opens sorted by dates (earliest first), shows the *Concluded – not completed* badge and comment, and offers a **Concluded, not completed** button (comment required) next to *Mark completed*. Links such as `?status=completed` open the matching tab.
 
 **Admin → Bookings layout:** download buttons and the search criteria (all statuses in the Status filter) are common to every tab; the tabs sit after the criteria, directly above the table, and show how many bookings match the criteria in each. Choosing a status jumps to its tab.
+
+## Send email to POCs (admin Bookings)
+- Tick bookings (the selection is kept across tabs and pages, max 50) and press **Send email (N)**. Each booking gets its own email to its POC; the admin notification recipients (Settings) are always in Cc. Choose Low (default), Medium or High importance; Medium/High add an importance tag at the top, High also sets the mail priority headers.
+- The wording frame (greeting, signature) is the template **Admin message (to POC)** in Admin → Email templates. Migration **0035** adds one nullable `importance` column to `email_notification_logs`; `./deploy.sh` applies it. No existing data changes.

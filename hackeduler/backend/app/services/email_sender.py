@@ -66,6 +66,10 @@ def build_message(db: Session, row: EmailNotificationLog) -> EmailMessage:
     if cc:
         msg["Cc"] = ", ".join(cc)
     msg["Message-ID"] = make_msgid(domain="hackeduler")
+    if row.importance == "high":      # shows as high priority (red flag) in Outlook, Gmail, Apple Mail
+        msg["X-Priority"], msg["Importance"], msg["Priority"] = "1 (Highest)", "High", "urgent"
+    elif row.importance == "medium":
+        msg["X-Priority"], msg["Importance"] = "3 (Normal)", "Normal"
     msg.set_content(row.body)  # text/plain part (always present)
     if row.body_html:  # + a formatted HTML part with the Hackeduler header (logo) and footer
         from . import email_html
